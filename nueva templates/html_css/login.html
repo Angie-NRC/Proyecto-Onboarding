@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acceso y Registro - NRC Training Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-sans min-h-screen flex flex-col justify-between antialiased">
+  <header class="border-b border-surface-variant bg-surface-container-lowest/80 backdrop-blur-md px-6 py-4 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
+        NRC
+      </div>
+      <div>
+        <div class="font-headline font-bold text-base text-primary">Norwegian Refugee Council</div>
+        <div class="text-xs text-on-surface-variant">Global Learning & Onboarding Management System</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-4 text-xs font-semibold text-on-surface-variant">
+      <a href="catalogo.html" class="hover:text-primary transition-colors">Catálogo Público</a>
+      <span class="text-surface-variant">•</span>
+      <a href="index.html" class="text-primary font-bold hover:underline">Ver Todas las Plantillas</a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8 md:py-12 flex items-center">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <!-- Columna Izquierda (7 Cols) -->
+      <div class="lg:col-span-7 flex flex-col gap-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary-fixed text-primary text-xs font-bold w-fit">
+          <span class="material-symbols-outlined text-[16px]">verified_user</span>
+          Acceso Oficial para Personal Humanitario
+        </div>
+
+        <h1 class="font-headline font-black text-3xl sm:text-4xl lg:text-5xl text-on-surface tracking-tight leading-tight">
+          Formación Continua para Proteger en Primera Línea.
+        </h1>
+
+        <p class="text-base text-on-surface-variant leading-relaxed max-w-xl">
+          El portal de capacitación de NRC prepara al personal y colaboradores en protocolos de seguridad operacional, respuesta ante emergencias, ética y rendición de cuentas en más de 40 países.
+        </p>
+
+        <!-- Tarjeta de Imagen -->
+        <div class="relative rounded-2xl overflow-hidden border border-surface-variant aspect-[16/9] shadow-md group">
+          <img
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFbkZD_BsvSbeyw7h5-5BZuaXYZyp2jnPDt91gWjos_oiFdsX1NI2BHQfsHuSv8kOdRU-MUDTEs3FozHRjqJ8i26RsNW53MGVFA56lOJBxy_ekWLvqCE3sAtXIZA0JpfgWRE13stOwiNkzfCpqlcsoaed1RZxDcncxQEkFtLQ9iVa3IJTgr8xqTVC-TX9hJNkfBjx0c82X15H8H52j2MRIA7nGSev08mi4sgaFPOjchuo0-O5bYgjX"
+            alt="Humanitarian Response NRC"
+            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent flex flex-col justify-end p-6 text-white">
+            <span class="text-xs uppercase tracking-wider font-bold text-primary-fixed">Protocolos HOST / HEAT 2024</span>
+            <h3 class="font-headline font-bold text-xl text-white">Seguridad en Zonas de Conflicto y Negociación de Acceso</h3>
+          </div>
+        </div>
+      </div>
+
+      <!-- Columna Derecha (5 Cols) -->
+      <div class="lg:col-span-5">
+        <div class="bg-surface-container-lowest rounded-2xl p-6 sm:p-8 border border-surface-variant shadow-md flex flex-col gap-6">
+          <div>
+            <h2 class="font-headline font-bold text-2xl text-on-surface">Iniciar Sesión</h2>
+            <p class="text-xs text-on-surface-variant mt-1">Ingresa con tu correo institucional @nrc.no o credencial autorizada</p>
+          </div>
+
+          <!-- Botón Azure AD -->
+          <a
+            href="dashboard.html"
+            class="w-full py-3 px-4 border border-surface-variant rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container-high transition-colors flex items-center justify-center gap-3 shadow-xs"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 23 23">
+              <path fill="#f35325" d="M1 1h10v10H1z"/>
+              <path fill="#81bc06" d="M12 1h10v10H12z"/>
+              <path fill="#05a6f0" d="M1 12h10v10H1z"/>
+              <path fill="#ffba08" d="M12 12h10v10H12z"/>
+            </svg>
+            Ingresar con Microsoft 365 / Azure AD
+          </a>
+
+          <div class="flex items-center gap-3">
+            <div class="flex-1 h-px bg-surface-variant"></div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/70">o credenciales locales</span>
+            <div class="flex-1 h-px bg-surface-variant"></div>
+          </div>
+
+          <form action="dashboard.html" class="flex flex-col gap-4">
+            <div>
+              <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+                Correo Electrónico
+              </label>
+              <input
+                type="email"
+                required
+                value="alex.santos@nrc.org"
+                class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+              />
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+                Contraseña
+              </label>
+              <input
+                type="password"
+                required
+                value="••••••••••••"
+                class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+              />
+            </div>
+
+            <div class="flex items-center justify-between text-xs">
+              <label class="flex items-center gap-2 cursor-pointer text-on-surface-variant">
+                <input type="checkbox" checked class="rounded text-primary focus:ring-primary" />
+                <span>Recordar este equipo</span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              class="w-full mt-2 bg-primary hover:bg-primary-container text-white font-headline font-bold py-3 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
+            >
+              <span>Acceder al Portal</span>
+              <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+            </button>
+          </form>
+
+          <div class="text-center pt-2 border-t border-surface-variant text-xs text-on-surface-variant">
+            ¿Nuevo colaborador de misión?
+            <a href="gestion_usuarios.html" class="text-primary font-bold hover:underline ml-1">
+              Solicitar alta de cuenta
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-surface-variant py-4 px-6 text-center text-xs text-on-surface-variant">
+    © 2026 Norwegian Refugee Council (NRC). Todos los derechos reservados.
+  </footer>
+</body>
+</html>

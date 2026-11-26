@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Resultados del Cuestionario - NRC Training Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-sans min-h-screen flex flex-col antialiased">
+  <header class="border-b border-surface-variant bg-surface-container-lowest px-6 py-4 flex items-center justify-between sticky top-0 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-base">NRC</div>
+      <div>
+        <h1 class="font-headline font-bold text-base text-on-surface">Resultados de Evaluación</h1>
+        <p class="text-xs text-on-surface-variant">Protocolos de Seguridad en Campo • Módulo 3</p>
+      </div>
+    </div>
+    <a href="dashboard.html" class="px-4 py-2 border border-surface-variant hover:bg-surface-variant rounded-xl text-xs font-bold text-on-surface-variant transition-colors">
+      Ir al Dashboard
+    </a>
+  </header>
+
+  <main class="flex-1 max-w-4xl mx-auto w-full px-4 sm:px-6 py-10 flex flex-col gap-8">
+    <!-- Bento de Resumen -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+      <!-- Tarjeta Izquierda de Puntaje (7 Cols) -->
+      <div class="md:col-span-7 bg-surface-container-lowest rounded-2xl p-6 sm:p-8 border border-surface-variant shadow-sm flex items-center gap-6">
+        <!-- Círculo Radial de Puntaje -->
+        <div class="relative w-32 h-32 shrink-0 flex items-center justify-center">
+          <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+            <path
+              class="text-surface-container"
+              stroke-width="3.5"
+              stroke="currentColor"
+              fill="none"
+              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+            />
+            <path
+              class="text-green-600"
+              stroke-dasharray="85, 100"
+              stroke-width="3.5"
+              stroke-linecap="round"
+              stroke="currentColor"
+              fill="none"
+              d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+            />
+          </svg>
+          <div class="absolute flex flex-col items-center justify-center text-center">
+            <span class="font-headline font-black text-3xl text-on-surface">85%</span>
+            <span class="text-[10px] uppercase font-bold text-on-surface-variant">Puntaje</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-bold w-fit">
+            <span class="material-symbols-outlined text-[16px]">check_circle</span>
+            ¡Aprobado con Éxito!
+          </div>
+          <h2 class="font-headline font-bold text-xl text-on-surface">Excelente desempeño</h2>
+          <p class="text-xs text-on-surface-variant leading-relaxed">
+            Has superado el 80% mínimo requerido para validar tu competencia de campo antes del despliegue.
+          </p>
+        </div>
+      </div>
+
+      <!-- Tarjeta Derecha de Acciones (5 Cols) -->
+      <div class="md:col-span-5 bg-surface-container-lowest rounded-2xl p-6 sm:p-8 border border-surface-variant shadow-sm flex flex-col justify-between gap-4">
+        <div>
+          <div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-1">Próximo Paso</div>
+          <h3 class="font-headline font-bold text-base text-on-surface mb-2">Desbloqueo de Credencial</h3>
+          <p class="text-xs text-on-surface-variant">Tu registro ha sido transmitido a la base de datos de Global HR.</p>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <a href="leccion.html" class="w-full py-2.5 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-xl transition-colors text-center shadow-xs">
+            Continuar con el Siguiente Módulo
+          </a>
+          <a href="cuestionario.html" class="w-full py-2.5 border border-surface-variant hover:bg-surface-variant text-on-surface text-xs font-bold rounded-xl transition-colors text-center">
+            Repetir Cuestionario
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Desglose de Respuestas -->
+    <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-sm">
+      <h3 class="font-headline font-bold text-lg text-on-surface mb-4">Desglose de Preguntas</h3>
+
+      <div class="flex flex-col divide-y divide-surface-variant text-sm">
+        <div class="py-4 flex items-start gap-4">
+          <span class="material-symbols-outlined text-green-600 text-[22px] shrink-0 mt-0.5">check_circle</span>
+          <div class="flex-1">
+            <div class="font-bold text-on-surface">1. ¿Cuál es el canal primario de alerta ante un incidente armado?</div>
+            <div class="text-xs text-on-surface-variant mt-1">Tu respuesta: <span class="font-semibold text-on-surface">Canal de seguridad HF Base Alfa</span> (Correcta)</div>
+          </div>
+        </div>
+
+        <div class="py-4 flex items-start gap-4">
+          <span class="material-symbols-outlined text-green-600 text-[22px] shrink-0 mt-0.5">check_circle</span>
+          <div class="flex-1">
+            <div class="font-bold text-on-surface">2. Protocolo SOP ante un retén no oficial sin distintivos en convoy</div>
+            <div class="text-xs text-on-surface-variant mt-1">Tu respuesta: <span class="font-semibold text-on-surface">Detener a distancia prudencial, manos visibles y comunicar al Security Focal Point</span> (Correcta)</div>
+          </div>
+        </div>
+
+        <div class="py-4 flex items-start gap-4">
+          <span class="material-symbols-outlined text-amber-600 text-[22px] shrink-0 mt-0.5">info</span>
+          <div class="flex-1">
+            <div class="font-bold text-on-surface">3. Distancia mínima para estacionar respecto a infraestructuras críticas</div>
+            <div class="text-xs text-on-surface-variant mt-1">Tu respuesta: <span class="font-semibold text-on-surface">15 metros</span> (Parcialmente correcta • La norma HOST estipula 25 metros)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

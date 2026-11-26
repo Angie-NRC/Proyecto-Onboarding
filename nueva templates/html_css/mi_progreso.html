@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mi Progreso - NRC Training Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-sans h-full flex overflow-hidden antialiased">
+  <!-- SIDEBAR -->
+  <aside class="hidden md:flex flex-col h-screen w-64 bg-surface-container border-r border-surface-variant py-6 px-4 shrink-0 select-none">
+    <div class="flex items-center gap-3 px-2 mb-8">
+      <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
+        NRC
+      </div>
+      <div class="flex flex-col">
+        <span class="font-headline font-bold text-lg leading-tight text-primary">NRC Portal</span>
+        <span class="text-xs text-on-surface-variant font-medium">Onboarding</span>
+      </div>
+    </div>
+
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+      <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="reportes_admin.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">analytics</span>
+        <span>Analytics (Admin)</span>
+      </a>
+      <a href="mi_progreso.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold bg-surface-container-high border-r-4 border-primary text-primary transition-colors">
+        <span class="material-symbols-outlined text-[22px]">school</span>
+        <span>My Learning</span>
+      </a>
+      <a href="catalogo.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">menu_book</span>
+        <span>Courses</span>
+      </a>
+      <a href="subir_recurso.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">folder_open</span>
+        <span>Resources</span>
+      </a>
+      <a href="gestion_usuarios.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">badge</span>
+        <span>Staff Directory</span>
+      </a>
+    </nav>
+
+    <div class="pt-4 border-t border-surface-variant flex flex-col gap-2">
+      <a href="index.html" class="w-full py-2 px-3 border border-surface-variant rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-variant transition-colors text-center">
+        ← Ver Todas las Plantillas
+      </a>
+      <a href="login.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[20px]">logout</span>
+        <span>Sign Out</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <div class="flex-1 flex flex-col h-screen overflow-hidden">
+    <!-- HEADER -->
+    <header class="h-16 border-b border-surface-variant bg-surface-container-lowest/80 backdrop-blur-md px-6 flex items-center justify-between shrink-0">
+      <h2 class="font-headline font-bold text-lg md:text-xl text-on-surface">Mi Progreso Formativo</h2>
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs">AS</div>
+        <span class="text-xs font-bold hidden sm:inline">Alex Santos</span>
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+      <div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
+        <div>
+          <h1 class="font-headline font-bold text-3xl text-on-surface tracking-tight">Historial y Rendimiento</h1>
+          <p class="text-sm text-on-surface-variant mt-1">Revisa las horas de capacitación completadas, cursos en curso e insignias otorgadas.</p>
+        </div>
+
+        <!-- Bento Grid de Métricas -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Horas de Formación</span>
+              <span class="material-symbols-outlined text-primary text-[24px]">schedule</span>
+            </div>
+            <div class="font-headline font-black text-4xl text-on-surface">42.5 h</div>
+            <div class="text-xs text-green-700 font-semibold mt-2 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">trending_up</span>
+              +6.2h este mes
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Cursos Completados</span>
+              <span class="material-symbols-outlined text-tertiary text-[24px]">task_alt</span>
+            </div>
+            <div class="font-headline font-black text-4xl text-on-surface">12 / 14</div>
+            <div class="text-xs text-on-surface-variant mt-2">85% del plan anual completado</div>
+          </div>
+
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Certificados Oficiales</span>
+              <span class="material-symbols-outlined text-amber-600 text-[24px]">military_tech</span>
+            </div>
+            <div class="font-headline font-black text-4xl text-on-surface">4</div>
+            <div class="text-xs text-primary font-semibold mt-2">Validados por NRC Global HQ</div>
+          </div>
+        </div>
+
+        <!-- Cursos en Curso y Completados -->
+        <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs">
+          <h2 class="font-headline font-bold text-xl text-on-surface mb-6">Módulos en Seguimiento</h2>
+
+          <div class="flex flex-col divide-y divide-surface-variant">
+            <!-- Curso 1 -->
+            <div class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-primary-fixed text-primary flex items-center justify-center font-bold">
+                  <span class="material-symbols-outlined">security</span>
+                </div>
+                <div>
+                  <h3 class="font-headline font-bold text-base text-on-surface">Protocolos de Seguridad en Entornos Hostiles</h3>
+                  <div class="text-xs text-on-surface-variant">Módulo 3 de 4 • Último acceso: Hoy a las 09:20</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-6">
+                <div class="w-32">
+                  <div class="flex justify-between text-xs font-semibold mb-1"><span>Progreso</span><span>68%</span></div>
+                  <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+                    <div class="h-full bg-primary rounded-full" style="width: 68%;"></div>
+                  </div>
+                </div>
+                <a href="leccion.html" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors">Continuar</a>
+              </div>
+            </div>
+
+            <!-- Curso 2 -->
+            <div class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                  <span class="material-symbols-outlined">gavel</span>
+                </div>
+                <div>
+                  <h3 class="font-headline font-bold text-base text-on-surface">Código de Conducta Humanitaria y PSEA</h3>
+                  <div class="text-xs text-on-surface-variant">Completado el 02 de Octubre, 2026</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-6">
+                <span class="px-3 py-1 bg-green-100 text-green-800 rounded-full text-xs font-bold">100% Completado</span>
+                <a href="resultados_quiz.html" class="px-4 py-2 border border-surface-variant hover:bg-surface-variant text-on-surface text-xs font-bold rounded-lg transition-colors">Ver Examen</a>
+              </div>
+            </div>
+
+            <!-- Curso 3 -->
+            <div class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <div class="w-12 h-12 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center font-bold">
+                  <span class="material-symbols-outlined">medical_services</span>
+                </div>
+                <div>
+                  <h3 class="font-headline font-bold text-base text-on-surface">Primeros Auxilios Tácticos en Escenarios de Crisis</h3>
+                  <div class="text-xs text-on-surface-variant">Módulo 1 de 3 • Pendiente de iniciar evaluación práctica</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-6">
+                <div class="w-32">
+                  <div class="flex justify-between text-xs font-semibold mb-1"><span>Progreso</span><span>33%</span></div>
+                  <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+                    <div class="h-full bg-primary rounded-full" style="width: 33%;"></div>
+                  </div>
+                </div>
+                <a href="cuestionario.html" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors">Evaluar</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

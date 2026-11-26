@@ -1,0 +1,81 @@
+/* ===================================================================
+   NRC ONBOARDING & TRAINING PORTAL - ESTILOS BASE CSS
+   Norwegian Refugee Council
+   =================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap');
+
+:root {
+  /* Paleta Corporativa Oficial NRC */
+  --nrc-primary: #a33e00;
+  --nrc-primary-container: #ff6600;
+  --nrc-on-primary: #ffffff;
+  --nrc-primary-fixed: #ffdbcd;
+  --nrc-primary-fixed-dim: #ffb596;
+
+  /* Superficies y Fondos */
+  --nrc-surface: #f9f9f9;
+  --nrc-surface-container: #eeeeee;
+  --nrc-surface-container-low: #f3f3f3;
+  --nrc-surface-container-high: #e8e8e8;
+  --nrc-surface-container-lowest: #ffffff;
+  --nrc-surface-variant: #e2e2e2;
+
+  /* Texto y Neutros */
+  --nrc-on-surface: #1a1c1c;
+  --nrc-on-surface-variant: #5a4136;
+  --nrc-secondary: #5f5e5e;
+
+  /* Acentos Semánticos */
+  --nrc-tertiary: #005bc0;
+  --nrc-tertiary-fixed: #d8e2ff;
+  --nrc-success: #2e7d32;
+  --nrc-success-bg: #e8f5e9;
+  --nrc-success-border: #c8e6c9;
+  --nrc-error: #ba1a1a;
+  --nrc-error-container: #ffdad6;
+  --nrc-border: #e2e2e2;
+
+  /* Tipografía */
+  --font-headline: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  background-color: var(--nrc-surface);
+  color: var(--nrc-on-surface);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, .font-headline {
+  font-family: var(--font-headline);
+}
+
+.material-symbols-outlined {
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+.material-symbols-outlined.fill,
+.material-symbols-outlined.filled {
+  font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Scrollbars limpios */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: #d1d5db;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #9ca3af;
+}

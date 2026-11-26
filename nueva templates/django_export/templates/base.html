@@ -1,0 +1,148 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}NRC Training Portal - Onboarding & Learning{% endblock %}</title>
+
+  <!-- Fuentes e Iconos -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+
+  <!-- Estilos base propios -->
+  <link rel="stylesheet" href="{% static 'css/nrc-styles.css' %}">
+
+  <!-- Tailwind CSS Engine -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+            'tertiary-fixed': '#d8e2ff',
+            'error-container': '#ffdad6',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="bg-surface text-on-surface font-sans h-full flex overflow-hidden antialiased">
+
+  <!-- BARRA LATERAL / SIDEBAR DE NAVEGACIÓN -->
+  <aside class="hidden md:flex flex-col h-screen w-64 bg-surface-container border-r border-surface-variant py-6 px-4 shrink-0 select-none">
+    <!-- Logotipo NRC y Título -->
+    <div class="flex items-center gap-3 px-2 mb-8">
+      <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
+        NRC
+      </div>
+      <div class="flex flex-col">
+        <span class="font-headline font-bold text-lg leading-tight text-primary">
+          {% if request.user.is_staff %}NRC Training{% else %}NRC Portal{% endif %}
+        </span>
+        <span class="text-xs text-on-surface-variant font-medium">
+          {% if request.user.is_staff %}Global Admin{% else %}Onboarding{% endif %}
+        </span>
+      </div>
+    </div>
+
+    <!-- Menú de Enlaces -->
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'dashboard' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+
+      {% if request.user.is_staff %}
+      <a href="{% url 'reportes_admin' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'reportes_admin' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">analytics</span>
+        <span>Analytics</span>
+      </a>
+      {% endif %}
+
+      <a href="{% url 'mi_progreso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'mi_progreso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">{% if request.user.is_staff %}group{% else %}school{% endif %}</span>
+        <span>{% if request.user.is_staff %}Staff Progress{% else %}My Learning{% endif %}</span>
+      </a>
+
+      <a href="{% url 'catalogo' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'catalogo' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">school</span>
+        <span>Courses</span>
+      </a>
+
+      <a href="{% url 'subir_recurso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'subir_recurso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">folder_open</span>
+        <span>Resources</span>
+      </a>
+
+      {% if request.user.is_staff %}
+      <a href="{% url 'gestion_usuarios' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'gestion_usuarios' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">groups</span>
+        <span>Manage Users</span>
+      </a>
+      {% endif %}
+    </nav>
+
+    <!-- Pie del Sidebar -->
+    <div class="mt-auto pt-4 border-t border-surface-variant flex flex-col gap-2">
+      <a href="{% url 'logout' %}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-on-surface-variant hover:text-red-600 hover:bg-red-50 transition-colors">
+        <span class="material-symbols-outlined text-[20px]">logout</span>
+        <span>Sign Out</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- CONTENEDOR DE CONTENIDO -->
+  <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+    <!-- Topbar Superior -->
+    <header class="bg-white border-b border-surface-variant px-6 h-16 flex items-center justify-between shrink-0 shadow-2xs">
+      <h1 class="font-headline font-bold text-lg md:text-xl text-primary">
+        {% block header_title %}NRC Training Portal{% endblock %}
+      </h1>
+
+      <div class="flex items-center gap-4">
+        {% if request.user.is_authenticated %}
+          <span class="text-xs text-secondary font-medium">
+            {{ request.user.get_full_name|default:request.user.username }}
+          </span>
+          <div class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs shadow-2xs">
+            {{ request.user.username|slice:":2"|upper }}
+          </div>
+        {% else %}
+          <a href="{% url 'login' %}" class="text-xs font-bold text-primary hover:underline">Iniciar Sesión</a>
+        {% endif %}
+      </div>
+    </header>
+
+    <!-- Contenido Inyectado -->
+    <main class="flex-1 overflow-y-auto p-6 md:p-8 bg-surface">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

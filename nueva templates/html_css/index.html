@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NRC Training Portal - HTML & CSS Templates</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-sans min-h-screen flex flex-col antialiased">
+  <!-- Top Banner -->
+  <header class="bg-surface-container-lowest border-b border-surface-variant px-6 py-4 sticky top-0 z-50 shadow-xs">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
+          NRC
+        </div>
+        <div>
+          <h1 class="font-headline font-bold text-lg text-primary leading-tight">NRC Training Portal</h1>
+          <p class="text-xs text-on-surface-variant">Colección de Pantallas HTML + CSS (Django & Antigravity Ready)</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <a href="dashboard.html" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5 shadow-sm">
+          <span>Abrir Portal</span>
+          <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex-1 w-full">
+    <div class="mb-10 text-center max-w-3xl mx-auto">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-fixed text-primary text-xs font-bold mb-3">
+        <span class="material-symbols-outlined text-[16px]">verified</span>
+        Plantillas HTML y CSS Completas
+      </div>
+      <h2 class="font-headline font-black text-3xl sm:text-4xl text-on-surface tracking-tight mb-3">
+        Índice de Pantallas y Plantillas
+      </h2>
+      <p class="text-sm sm:text-base text-on-surface-variant leading-relaxed">
+        Cada archivo está convertido a HTML estándar y CSS (Tailwind + variables oficiales NRC), 100% listo para abrir de manera directa en el navegador, importar a <strong>Antigravity</strong> o usar en tus vistas de <strong>Django</strong>.
+      </p>
+    </div>
+
+    <!-- Grid de Pantallas -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+      <!-- 1. Dashboard -->
+      <a href="dashboard.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">Estudiante</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">1. Learner Dashboard</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Resumen de progreso, tarjeta de video pendiente (68%), alerta de examen y certificados descargables.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> dashboard.html
+        </div>
+      </a>
+
+      <!-- 2. Mi Progreso -->
+      <a href="mi_progreso.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">Estudiante</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">2. Mi Progreso (Learning History)</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Bento grid de métricas (42.5 horas, 12 cursos), historial cronológico de cursos y lista de certificados.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> mi_progreso.html
+        </div>
+      </a>
+
+      <!-- 3. Catálogo -->
+      <a href="catalogo.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">General</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">3. Catálogo de Cursos</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Buscador en tiempo real, filtros por categoría (Seguridad, Logística, etc.), tarjetas de cursos y estado de inscripción.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> catalogo.html
+        </div>
+      </a>
+
+      <!-- 4. Lección en Video -->
+      <a href="leccion.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">Aula Virtual</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">4. Reproductor de Lección</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Video interactivo en 16:9 con scrubber, control de volumen, temario desplegable de módulos y descarga de transcripción.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> leccion.html
+        </div>
+      </a>
+
+      <!-- 5. Cuestionario -->
+      <a href="cuestionario.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">Evaluación</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">5. Cuestionario Interactivo</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Evaluación con temporizador activo regresivo, barra de progreso, selección de respuestas y navegación.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> cuestionario.html
+        </div>
+      </a>
+
+      <!-- 6. Resultados del Quiz -->
+      <a href="resultados_quiz.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">Evaluación</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">6. Resultados de Evaluación</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Círculo de puntaje radial (85%), insignia de aprobación, resumen de respuestas acertadas y botón para continuar.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> resultados_quiz.html
+        </div>
+      </a>
+
+      <!-- 7. Reportes Admin -->
+      <a href="reportes_admin.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-primary-fixed text-primary text-[11px] font-bold uppercase rounded-md">Administrador</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">7. Reportes y Analíticas</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            4 KPIs clave de despliegue, gráfica de barras mensuales, distribución por departamento y tabla de rendimiento.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> reportes_admin.html
+        </div>
+      </a>
+
+      <!-- 8. Gestión de Usuarios -->
+      <a href="gestion_usuarios.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-primary-fixed text-primary text-[11px] font-bold uppercase rounded-md">Administrador</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">8. Gestión de Usuarios</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Formulario de registro de colaboradores, asignación de unidad operativa y tabla de directorio de personal activo.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> gestion_usuarios.html
+        </div>
+      </a>
+
+      <!-- 9. Subir Recurso -->
+      <a href="subir_recurso.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-primary-fixed text-primary text-[11px] font-bold uppercase rounded-md">Administrador</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">9. Subir Recurso Formativo</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Editor de módulos de formación, zona drag & drop de videos/documentos, creador de cuestionarios y control de audiencia.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> subir_recurso.html
+        </div>
+      </a>
+
+      <!-- 10. Login / Portal de Acceso -->
+      <a href="login.html" class="bg-surface-container-lowest border border-surface-variant rounded-2xl p-5 hover:border-primary transition-all duration-300 group shadow-xs hover:shadow-md flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="px-2.5 py-1 bg-surface-container text-on-surface-variant text-[11px] font-bold uppercase rounded-md">Acceso</span>
+            <span class="material-symbols-outlined text-primary group-hover:translate-x-1 transition-transform">arrow_forward</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface mb-1 group-hover:text-primary transition-colors">10. Portal de Acceso & SSO</h3>
+          <p class="text-xs text-on-surface-variant leading-relaxed mb-4">
+            Inicio de sesión con Microsoft 365 / Azure AD, credenciales locales, y presentación de pilares humanitarios NRC.
+          </p>
+        </div>
+        <div class="text-[11px] font-mono text-on-surface-variant/70 border-t border-surface-variant pt-3 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[14px]">code</span> login.html
+        </div>
+      </a>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-surface-container-lowest border-t border-surface-variant py-6 px-6 text-center text-xs text-on-surface-variant">
+    © 2026 Norwegian Refugee Council (NRC). Plantillas HTML/CSS optimizadas para Django y Antigravity.
+  </footer>
+</body>
+</html>

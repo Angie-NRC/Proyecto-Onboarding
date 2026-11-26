@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reportes y Analíticas - NRC Training Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-sans h-full flex overflow-hidden antialiased">
+  <!-- SIDEBAR -->
+  <aside class="hidden md:flex flex-col h-screen w-64 bg-surface-container border-r border-surface-variant py-6 px-4 shrink-0 select-none">
+    <div class="flex items-center gap-3 px-2 mb-8">
+      <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
+        NRC
+      </div>
+      <div class="flex flex-col">
+        <span class="font-headline font-bold text-lg leading-tight text-primary">NRC Training</span>
+        <span class="text-xs text-on-surface-variant font-medium">Global Admin</span>
+      </div>
+    </div>
+
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+      <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="reportes_admin.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold bg-surface-container-high border-r-4 border-primary text-primary transition-colors">
+        <span class="material-symbols-outlined text-[22px]">analytics</span>
+        <span>Analytics</span>
+      </a>
+      <a href="gestion_usuarios.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">group</span>
+        <span>Staff Directory</span>
+      </a>
+      <a href="subir_recurso.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">folder_open</span>
+        <span>Resources</span>
+      </a>
+      <a href="catalogo.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">school</span>
+        <span>Courses</span>
+      </a>
+    </nav>
+
+    <div class="pt-4 border-t border-surface-variant flex flex-col gap-2">
+      <a href="index.html" class="w-full py-2 px-3 border border-surface-variant rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-variant transition-colors text-center">
+        ← Ver Todas las Plantillas
+      </a>
+      <a href="login.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[20px]">logout</span>
+        <span>Sign Out</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <div class="flex-1 flex flex-col h-screen overflow-hidden">
+    <header class="h-16 border-b border-surface-variant bg-surface-container-lowest/80 backdrop-blur-md px-6 flex items-center justify-between shrink-0">
+      <h2 class="font-headline font-bold text-lg md:text-xl text-on-surface">Reportes y Analíticas Institucionales</h2>
+      <div class="flex items-center gap-3">
+        <button class="px-4 py-2 border border-surface-variant hover:bg-surface-variant text-on-surface text-xs font-bold rounded-lg transition-colors flex items-center gap-2">
+          <span class="material-symbols-outlined text-[16px]">file_download</span>
+          Exportar CSV
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+      <div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
+        <div>
+          <h1 class="font-headline font-bold text-3xl text-on-surface tracking-tight">Monitoreo de Despliegue y Aprendizaje</h1>
+          <p class="text-sm text-on-surface-variant mt-1">Supervisión en tiempo real de las 14 misiones operativas y tasas de completitud de inducción.</p>
+        </div>
+
+        <!-- 4 Tarjetas de KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">Personal Activo</div>
+            <div class="font-headline font-black text-3xl text-on-surface">1,480</div>
+            <div class="text-xs text-green-700 font-semibold mt-2 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">trending_up</span> +12% este trimestre
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">Tasa de Aprobación</div>
+            <div class="font-headline font-black text-3xl text-primary">89.4%</div>
+            <div class="text-xs text-on-surface-variant mt-2">Promedio en módulos HOST</div>
+          </div>
+
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">Certificados Emitidos</div>
+            <div class="font-headline font-black text-3xl text-on-surface">3,240</div>
+            <div class="text-xs text-green-700 font-semibold mt-2 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">verified</span> 100% verificables
+            </div>
+          </div>
+
+          <div class="bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs">
+            <div class="text-xs font-bold uppercase tracking-wider text-on-surface-variant mb-2">Evaluaciones en Espera</div>
+            <div class="font-headline font-black text-3xl text-amber-700">42</div>
+            <div class="text-xs text-on-surface-variant mt-2">Personal por certificar</div>
+          </div>
+        </div>
+
+        <!-- Gráficas y Distribución -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <!-- Gráfica de Barras Mensuales (7 Cols) -->
+          <div class="lg:col-span-7 bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-6">
+              <h3 class="font-headline font-bold text-lg text-on-surface">Completitud Formativa por Mes</h3>
+              <span class="text-xs font-semibold text-on-surface-variant">Año 2026</span>
+            </div>
+
+            <!-- Gráfico de barras visual -->
+            <div class="flex items-end justify-between h-48 gap-3 pt-6 border-b border-surface-variant">
+              <div class="flex-1 flex flex-col items-center gap-2">
+                <div class="w-full bg-primary/20 rounded-t-lg transition-all" style="height: 45%;"></div>
+                <span class="text-[11px] font-bold text-on-surface-variant">May</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-2">
+                <div class="w-full bg-primary/40 rounded-t-lg transition-all" style="height: 60%;"></div>
+                <span class="text-[11px] font-bold text-on-surface-variant">Jun</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-2">
+                <div class="w-full bg-primary/60 rounded-t-lg transition-all" style="height: 75%;"></div>
+                <span class="text-[11px] font-bold text-on-surface-variant">Jul</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-2">
+                <div class="w-full bg-primary/80 rounded-t-lg transition-all" style="height: 85%;"></div>
+                <span class="text-[11px] font-bold text-on-surface-variant">Ago</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-2">
+                <div class="w-full bg-primary rounded-t-lg transition-all" style="height: 92%;"></div>
+                <span class="text-[11px] font-bold text-primary">Sep</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center gap-2">
+                <div class="w-full bg-primary-container rounded-t-lg transition-all" style="height: 95%;"></div>
+                <span class="text-[11px] font-bold text-primary-container">Oct</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-on-surface-variant mt-4">
+              <span>Tendencia al alza gracias al nuevo portal responsive</span>
+              <span class="font-bold text-primary">+28% vs año anterior</span>
+            </div>
+          </div>
+
+          <!-- Distribución por Área Operativa (5 Cols) -->
+          <div class="lg:col-span-5 bg-surface-container-lowest p-6 rounded-2xl border border-surface-variant shadow-xs flex flex-col">
+            <h3 class="font-headline font-bold text-lg text-on-surface mb-6">Distribución por Área Operativa</h3>
+
+            <div class="flex flex-col gap-4 flex-1 justify-center">
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span>Operaciones en Campo (Field Ops)</span>
+                  <span>45%</span>
+                </div>
+                <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+                  <div class="h-full bg-primary rounded-full" style="width: 45%;"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span>Logística y Cadena Humanitaria</span>
+                  <span>25%</span>
+                </div>
+                <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+                  <div class="h-full bg-blue-600 rounded-full" style="width: 25%;"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span>Sede Central & Finanzas</span>
+                  <span>18%</span>
+                </div>
+                <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+                  <div class="h-full bg-amber-600 rounded-full" style="width: 18%;"></div>
+                </div>
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-bold mb-1">
+                  <span>Unidad Médica y Salud</span>
+                  <span>12%</span>
+                </div>
+                <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
+                  <div class="h-full bg-purple-600 rounded-full" style="width: 12%;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabla de Rendimiento por Módulo -->
+        <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
+          <div class="p-6 border-b border-surface-variant flex items-center justify-between">
+            <h3 class="font-headline font-bold text-lg text-on-surface">Rendimiento por Módulo de Formación</h3>
+            <span class="text-xs font-semibold text-on-surface-variant">Datos sincronizados</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm text-on-surface">
+              <thead class="bg-surface-container-low text-xs uppercase font-bold text-on-surface-variant border-b border-surface-variant">
+                <tr>
+                  <th class="px-6 py-4">Módulo</th>
+                  <th class="px-6 py-4">Inscritos</th>
+                  <th class="px-6 py-4">Completados</th>
+                  <th class="px-6 py-4">Promedio Quiz</th>
+                  <th class="px-6 py-4">Estado</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-surface-variant">
+                <tr class="hover:bg-surface-container-low">
+                  <td class="px-6 py-4 font-bold">Protocolos HOST / HEAT</td>
+                  <td class="px-6 py-4">420</td>
+                  <td class="px-6 py-4 font-semibold text-green-700">388</td>
+                  <td class="px-6 py-4 font-bold text-primary">88%</td>
+                  <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">Óptimo</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low">
+                  <td class="px-6 py-4 font-bold">Código Ético & PSEA</td>
+                  <td class="px-6 py-4">650</td>
+                  <td class="px-6 py-4 font-semibold text-green-700">620</td>
+                  <td class="px-6 py-4 font-bold text-primary">94%</td>
+                  <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-green-100 text-green-800">Óptimo</span></td>
+                </tr>
+                <tr class="hover:bg-surface-container-low">
+                  <td class="px-6 py-4 font-bold">Logística y Almacén en Crisis</td>
+                  <td class="px-6 py-4">210</td>
+                  <td class="px-6 py-4 font-semibold text-amber-700">145</td>
+                  <td class="px-6 py-4 font-bold text-amber-700">76%</td>
+                  <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">En revisión</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+</body>
+</html>

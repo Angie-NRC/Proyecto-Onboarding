@@ -1,0 +1,182 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard - NRC Training Portal{% endblock %}
+{% block header_title %}NRC Training Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-[1200px] mx-auto w-full flex flex-col gap-10 pb-16">
+  <!-- Saludo Inicial -->
+  <header class="flex flex-col gap-1">
+    <h1 class="font-headline font-bold text-3xl md:text-4xl text-on-surface tracking-tight">
+      Bienvenido de nuevo, {{ request.user.first_name|default:request.user.username }}
+    </h1>
+    <p class="text-base md:text-lg text-on-surface-variant font-normal">
+      Aquí tienes un resumen de tu progreso y las próximas tareas de formación.
+    </p>
+  </header>
+
+  <!-- Continuar Aprendiendo (Bento Grid) -->
+  <section class="flex flex-col gap-4">
+    <div class="flex items-center justify-between">
+      <h2 class="font-headline font-bold text-xl md:text-2xl text-on-surface">
+        Continuar aprendiendo
+      </h2>
+      <a href="{% url 'mi_progreso' %}" class="text-sm font-semibold text-primary hover:underline">
+        Ver todo mi aprendizaje
+      </a>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Tarjeta Principal de Video (8 Columnas) -->
+      <a href="{% url 'leccion' %}" class="lg:col-span-8 bg-white rounded-xl border border-surface-variant overflow-hidden group shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_4px_20px_rgba(0,0,0,0.08)] transition-all duration-300 flex flex-col">
+        <div class="relative aspect-video bg-surface-container w-full overflow-hidden">
+          <div
+            class="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
+            style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDFbkZD_BsvSbeyw7h5-5BZuaXYZyp2jnPDt91gWjos_oiFdsX1NI2BHQfsHuSv8kOdRU-MUDTEs3FozHRjqJ8i26RsNW53MGVFA56lOJBxy_ekWLvqCE3sAtXIZA0JpfgWRE13stOwiNkzfCpqlcsoaed1RZxDcncxQEkFtLQ9iVa3IJTgr8xqTVC-TX9hJNkfBjx0c82X15H8H52j2MRIA7nGSev08mi4sgaFPOjchuo0-O5bYgjX');"
+          ></div>
+          <div class="absolute inset-0 bg-black/35 group-hover:bg-black/20 transition-colors"></div>
+
+          <!-- Botón de Reproducción Central -->
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div class="w-16 h-16 bg-white/90 backdrop-blur-sm rounded-full flex items-center justify-center text-primary-container shadow-lg transform group-hover:scale-110 transition-transform">
+              <span class="material-symbols-outlined fill text-[32px]">play_arrow</span>
+            </div>
+          </div>
+
+          <!-- Tiempo Restante -->
+          <div class="absolute top-4 left-4 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-md text-on-surface text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            <span class="material-symbols-outlined text-[14px]">timer</span>
+            12 min restantes
+          </div>
+        </div>
+
+        <div class="p-6 flex flex-col flex-1">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="px-2 py-0.5 bg-surface-container rounded text-on-surface-variant text-[11px] font-bold uppercase tracking-wider">
+              Módulo 3
+            </span>
+            <span class="text-on-surface-variant text-xs font-medium">
+              • Protocolos de Seguridad
+            </span>
+          </div>
+          <h3 class="font-headline font-bold text-xl text-on-surface mb-6">
+            Gestión de Riesgos en Entornos Hostiles
+          </h3>
+
+          <!-- Barra de Progreso -->
+          <div class="mt-auto">
+            <div class="flex justify-between items-end mb-2">
+              <span class="text-xs text-on-surface-variant font-medium">Progreso del curso</span>
+              <span class="text-sm font-bold text-primary-container">68%</span>
+            </div>
+            <div class="w-full h-2.5 bg-surface-variant rounded-full overflow-hidden">
+              <div class="h-full bg-primary-container rounded-full" style="width: 68%;"></div>
+            </div>
+          </div>
+        </div>
+      </a>
+
+      <!-- Tarjetas Secundarias (4 Columnas) -->
+      <div class="lg:col-span-4 flex flex-col gap-6">
+        <!-- Evaluación Pendiente -->
+        <div class="bg-white rounded-xl border border-surface-variant p-6 shadow-sm flex-1 flex flex-col justify-between">
+          <div>
+            <div class="w-10 h-10 rounded-full bg-error-container text-red-700 flex items-center justify-center mb-3">
+              <span class="material-symbols-outlined text-[20px]">assignment_late</span>
+            </div>
+            <h4 class="font-headline font-bold text-base text-on-surface mb-1">
+              Evaluación Pendiente
+            </h4>
+            <p class="text-xs text-on-surface-variant leading-relaxed">
+              Código de Conducta Anual: Debe completarse antes del 15 de Noviembre para revalidar credenciales.
+            </p>
+          </div>
+          <a href="{% url 'cuestionario' %}" class="w-full mt-4 bg-primary-container text-white text-xs font-bold py-2.5 px-4 rounded-lg hover:bg-primary transition-colors text-center shadow-sm block">
+            Comenzar Evaluación
+          </a>
+        </div>
+
+        <!-- Certificado Disponible -->
+        <div class="bg-tertiary-fixed rounded-xl border border-blue-200 p-6 shadow-sm flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="material-symbols-outlined text-tertiary text-[28px]">workspace_premium</span>
+              <span class="px-2 py-0.5 bg-white/70 rounded-md text-tertiary text-[11px] font-bold uppercase tracking-wider">
+                Nuevo
+              </span>
+            </div>
+            <h4 class="font-headline font-bold text-base text-blue-900 mb-1">
+              Certificado Disponible
+            </h4>
+            <p class="text-xs text-blue-900/80 leading-relaxed">
+              Has completado exitosamente "Fundamentos de Logística Humanitaria".
+            </p>
+          </div>
+          <a href="{% url 'mi_progreso' %}" class="mt-4 text-tertiary font-bold text-xs flex items-center gap-1.5 hover:underline w-fit">
+            <span>Ver Certificados</span>
+            <span class="material-symbols-outlined text-[16px]">download</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Explorar Categorías -->
+  <section class="flex flex-col gap-4">
+    <h2 class="font-headline font-bold text-xl md:text-2xl text-on-surface">
+      Explorar Categorías
+    </h2>
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      <a href="{% url 'catalogo' %}?cat=Logística" class="bg-white p-5 rounded-xl border border-surface-variant shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-200 group flex flex-col items-start gap-3">
+        <div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-primary group-hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-[24px]">local_shipping</span>
+        </div>
+        <div>
+          <h3 class="font-headline font-bold text-sm text-on-surface group-hover:text-primary">Logística</h3>
+          <p class="text-xs text-on-surface-variant mt-0.5">12 cursos</p>
+        </div>
+      </a>
+
+      <a href="{% url 'catalogo' %}?cat=RRHH" class="bg-white p-5 rounded-xl border border-surface-variant shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-200 group flex flex-col items-start gap-3">
+        <div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-primary group-hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-[24px]">groups</span>
+        </div>
+        <div>
+          <h3 class="font-headline font-bold text-sm text-on-surface group-hover:text-primary">RRHH</h3>
+          <p class="text-xs text-on-surface-variant mt-0.5">8 cursos</p>
+        </div>
+      </a>
+
+      <a href="{% url 'catalogo' %}?cat=Seguridad" class="bg-white p-5 rounded-xl border border-surface-variant shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-200 group flex flex-col items-start gap-3">
+        <div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-primary group-hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-[24px]">security</span>
+        </div>
+        <div>
+          <h3 class="font-headline font-bold text-sm text-on-surface group-hover:text-primary">Seguridad</h3>
+          <p class="text-xs text-on-surface-variant mt-0.5">5 cursos requeridos</p>
+        </div>
+      </a>
+
+      <a href="{% url 'catalogo' %}?cat=Finanzas" class="bg-white p-5 rounded-xl border border-surface-variant shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-200 group flex flex-col items-start gap-3">
+        <div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-primary group-hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-[24px]">payments</span>
+        </div>
+        <div>
+          <h3 class="font-headline font-bold text-sm text-on-surface group-hover:text-primary">Finanzas</h3>
+          <p class="text-xs text-on-surface-variant mt-0.5">10 cursos</p>
+        </div>
+      </a>
+
+      <a href="{% url 'catalogo' %}?cat=Compliance" class="bg-white p-5 rounded-xl border border-surface-variant shadow-xs hover:shadow-md hover:-translate-y-1 transition-all duration-200 group flex flex-col items-start gap-3">
+        <div class="w-12 h-12 rounded-lg bg-surface-container-high flex items-center justify-center text-on-surface group-hover:bg-primary group-hover:text-white transition-colors">
+          <span class="material-symbols-outlined text-[24px]">policy</span>
+        </div>
+        <div>
+          <h3 class="font-headline font-bold text-sm text-on-surface group-hover:text-primary">Compliance</h3>
+          <p class="text-xs text-on-surface-variant mt-0.5">3 módulos anuales</p>
+        </div>
+      </a>
+    </div>
+  </section>
+</div>
+{% endblock %}

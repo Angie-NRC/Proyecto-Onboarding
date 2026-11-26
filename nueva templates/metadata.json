@@ -1,0 +1,6 @@
+{
+  "name": "NRC Training Portal - Onboarding & Learning Management System",
+  "description": "Comprehensive onboarding, field security training, interactive quizzes, and administrative analytics portal for the Norwegian Refugee Council (NRC).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

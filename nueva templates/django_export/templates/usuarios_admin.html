@@ -1,0 +1,222 @@
+{% extends 'base.html' %}
+
+{% block title %}Gestión de Usuarios - NRC Training Portal{% endblock %}
+{% block header_title %}NRC Training Portal{% endblock %}
+
+{% block content %}
+<div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
+  <div class="flex justify-between items-end border-b border-surface-variant pb-6">
+    <div>
+      <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface tracking-tight mb-1">
+        Manage Users
+      </h2>
+      <p class="text-sm text-on-surface-variant">
+        Register new personnel or manage existing access rights and operational deployments.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+    <!-- Registration Form (xl:col-span-4) -->
+    <div class="xl:col-span-4 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs relative overflow-hidden">
+      <div class="absolute top-0 right-0 w-32 h-32 bg-primary-fixed-dim rounded-full blur-3xl opacity-20 pointer-events-none"></div>
+
+      <div class="flex items-center gap-2 mb-6">
+        <span class="material-symbols-outlined text-primary text-[22px]">person_add</span>
+        <h3 class="font-headline font-bold text-lg text-on-surface">New User</h3>
+      </div>
+
+      <form method="POST" action="{% url 'usuarios_admin' %}" class="flex flex-col gap-4">
+        {% csrf_token %}
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Full Name
+          </label>
+          <input
+            type="text"
+            name="full_name"
+            required
+            placeholder="e.g. Elena Rostova"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            NRC Email Address
+          </label>
+          <input
+            type="email"
+            name="email"
+            required
+            placeholder="e.rostova@nrc.no"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Initial Temporary Password
+          </label>
+          <input
+            type="password"
+            name="password"
+            placeholder="••••••••••••"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Operational Role
+          </label>
+          <select
+            name="role"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+          >
+            <option value="employee">Standard Staff (Learner)</option>
+            <option value="manager">Field Supervisor</option>
+            <option value="admin">Global Administrator</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Operational Unit / Duty Station
+          </label>
+          <select
+            name="department"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
+          >
+            <option value="Field Ops">Field Operations (Frontline)</option>
+            <option value="Logistics">Logistics & Supply Chain</option>
+            <option value="HQ">Headquarters (Geneva / Oslo)</option>
+            <option value="Medical">Emergency Health Unit</option>
+            <option value="Human Resources">Human Resources & Recruitment</option>
+            <option value="Finance">Finance & Compliance</option>
+          </select>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full mt-2 bg-primary hover:bg-primary-container text-white font-headline font-bold py-3 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
+        >
+          <span class="material-symbols-outlined text-[18px]">add_circle</span>
+          Register User
+        </button>
+      </form>
+    </div>
+
+    <!-- Active Personnel Directory (xl:col-span-8) -->
+    <div class="xl:col-span-8 flex flex-col gap-4">
+      <!-- Search & Filters -->
+      <div class="bg-surface-container-lowest rounded-2xl p-4 border border-surface-variant flex flex-col sm:flex-row gap-3 items-center justify-between shadow-xs">
+        <div class="relative w-full sm:w-72">
+          <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[20px]">search</span>
+          <input
+            type="text"
+            id="userSearch"
+            placeholder="Search name, email, unit..."
+            class="w-full bg-surface-container-low border border-surface-variant rounded-lg pl-9 pr-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
+          />
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <span class="text-xs text-on-surface-variant font-medium hidden md:inline">Showing {{ users|length|default:"6" }} personnel</span>
+          <span class="px-3 py-1.5 bg-surface-container rounded-lg text-xs font-bold text-on-surface-variant">Active Sync</span>
+        </div>
+      </div>
+
+      <!-- Personnel Table -->
+      <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-sm text-on-surface">
+            <thead class="bg-surface-container-low border-b border-surface-variant text-xs uppercase font-bold text-on-surface-variant">
+              <tr>
+                <th class="px-6 py-4">User</th>
+                <th class="px-6 py-4">Role</th>
+                <th class="px-6 py-4">Unit</th>
+                <th class="px-6 py-4">Status</th>
+                <th class="px-6 py-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-surface-variant">
+              {% for u in users %}
+              <tr class="hover:bg-surface-container-low transition-colors">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-bold text-xs shrink-0">
+                      {{ u.initials|default:"US" }}
+                    </div>
+                    <div>
+                      <div class="font-bold text-on-surface">{{ u.name }}</div>
+                      <div class="text-xs text-on-surface-variant">{{ u.email }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-6 py-4">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {% if u.role == 'admin' %}bg-primary-fixed text-primary font-bold{% elif u.role == 'manager' %}bg-tertiary-fixed text-tertiary{% else %}bg-surface-container text-on-surface-variant{% endif %}">
+                    {{ u.role|title }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 font-medium text-xs text-on-surface-variant">
+                  {{ u.area }}
+                </td>
+                <td class="px-6 py-4">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold {% if u.status == 'Active' %}bg-green-100 text-green-800{% else %}bg-gray-200 text-gray-700{% endif %}">
+                    <span class="w-1.5 h-1.5 rounded-full {% if u.status == 'Active' %}bg-green-600{% else %}bg-gray-500{% endif %}"></span>
+                    {{ u.status }}
+                  </span>
+                </td>
+                <td class="px-6 py-4 text-right">
+                  <div class="flex items-center justify-end gap-1">
+                    <button class="p-1.5 hover:bg-surface-variant rounded-md text-on-surface-variant transition-colors" title="Toggle Status">
+                      <span class="material-symbols-outlined text-[18px]">sync</span>
+                    </button>
+                    <button class="p-1.5 hover:bg-red-50 text-red-600 rounded-md transition-colors" title="Delete User">
+                      <span class="material-symbols-outlined text-[18px]">delete</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              {% empty %}
+              <!-- Mock users list for initial template preview -->
+              <tr class="hover:bg-surface-container-low transition-colors">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-bold text-xs shrink-0">AS</div>
+                    <div>
+                      <div class="font-bold text-on-surface">Alex Santos</div>
+                      <div class="text-xs text-on-surface-variant">alex.santos@nrc.org</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface-variant">Employee</span></td>
+                <td class="px-6 py-4 text-xs font-medium text-on-surface-variant">Field Ops</td>
+                <td class="px-6 py-4"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800"><span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>Active</span></td>
+                <td class="px-6 py-4 text-right"><span class="material-symbols-outlined text-[18px] text-on-surface-variant">more_vert</span></td>
+              </tr>
+              <tr class="hover:bg-surface-container-low transition-colors">
+                <td class="px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-bold text-xs shrink-0">CM</div>
+                    <div>
+                      <div class="font-bold text-on-surface">Camila Morales</div>
+                      <div class="text-xs text-on-surface-variant">camila.morales@nrc.org</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary">Admin</span></td>
+                <td class="px-6 py-4 text-xs font-medium text-on-surface-variant">HQ</td>
+                <td class="px-6 py-4"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800"><span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>Active</span></td>
+                <td class="px-6 py-4 text-right"><span class="material-symbols-outlined text-[18px] text-on-surface-variant">more_vert</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

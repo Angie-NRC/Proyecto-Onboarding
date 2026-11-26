@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catálogo de Cursos - NRC Training Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: '#a33e00',
+            'primary-container': '#ff6600',
+            'on-primary': '#ffffff',
+            'primary-fixed': '#ffdbcd',
+            'primary-fixed-dim': '#ffb596',
+            surface: '#f9f9f9',
+            'surface-container': '#eeeeee',
+            'surface-container-low': '#f3f3f3',
+            'surface-container-high': '#e8e8e8',
+            'surface-container-lowest': '#ffffff',
+            'surface-variant': '#e2e2e2',
+            'on-surface': '#1a1c1c',
+            'on-surface-variant': '#5a4136',
+            secondary: '#5f5e5e',
+            tertiary: '#005bc0',
+          },
+          fontFamily: {
+            headline: ['Hanken Grotesk', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-surface text-on-surface font-sans h-full flex overflow-hidden antialiased">
+  <!-- SIDEBAR -->
+  <aside class="hidden md:flex flex-col h-screen w-64 bg-surface-container border-r border-surface-variant py-6 px-4 shrink-0 select-none">
+    <div class="flex items-center gap-3 px-2 mb-8">
+      <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
+        NRC
+      </div>
+      <div class="flex flex-col">
+        <span class="font-headline font-bold text-lg leading-tight text-primary">NRC Portal</span>
+        <span class="text-xs text-on-surface-variant font-medium">Onboarding</span>
+      </div>
+    </div>
+
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+      <a href="dashboard.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">dashboard</span>
+        <span>Dashboard</span>
+      </a>
+      <a href="reportes_admin.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">analytics</span>
+        <span>Analytics (Admin)</span>
+      </a>
+      <a href="mi_progreso.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">school</span>
+        <span>My Learning</span>
+      </a>
+      <a href="catalogo.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-bold bg-surface-container-high border-r-4 border-primary text-primary transition-colors">
+        <span class="material-symbols-outlined text-[22px]">menu_book</span>
+        <span>Courses</span>
+      </a>
+      <a href="subir_recurso.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">folder_open</span>
+        <span>Resources</span>
+      </a>
+      <a href="gestion_usuarios.html" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[22px]">badge</span>
+        <span>Staff Directory</span>
+      </a>
+    </nav>
+
+    <div class="pt-4 border-t border-surface-variant flex flex-col gap-2">
+      <a href="index.html" class="w-full py-2 px-3 border border-surface-variant rounded-lg text-xs font-semibold text-on-surface-variant hover:bg-surface-variant transition-colors text-center">
+        ← Ver Todas las Plantillas
+      </a>
+      <a href="login.html" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-on-surface-variant hover:bg-surface-variant transition-colors">
+        <span class="material-symbols-outlined text-[20px]">logout</span>
+        <span>Sign Out</span>
+      </a>
+    </div>
+  </aside>
+
+  <!-- CONTENEDOR PRINCIPAL -->
+  <div class="flex-1 flex flex-col h-screen overflow-hidden">
+    <!-- HEADER -->
+    <header class="h-16 border-b border-surface-variant bg-surface-container-lowest/80 backdrop-blur-md px-6 flex items-center justify-between shrink-0">
+      <h2 class="font-headline font-bold text-lg md:text-xl text-on-surface">Catálogo de Cursos & Programas</h2>
+      <div class="flex items-center gap-3">
+        <a href="subir_recurso.html" class="px-3.5 py-1.5 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">add</span>
+          Nuevo Módulo
+        </a>
+      </div>
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+      <div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
+        <div>
+          <h1 class="font-headline font-bold text-3xl text-on-surface tracking-tight">Capacitaciones Disponibles</h1>
+          <p class="text-sm text-on-surface-variant mt-1">Explora los programas oficiales de certificación humanitaria y despliegue sobre el terreno.</p>
+        </div>
+
+        <!-- Buscador y Filtros -->
+        <div class="bg-surface-container-lowest p-4 rounded-2xl border border-surface-variant shadow-xs flex flex-col sm:flex-row gap-4 items-center justify-between">
+          <div class="relative w-full sm:w-96">
+            <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[20px]">search</span>
+            <input
+              type="text"
+              placeholder="Buscar por título, competencia o palabra clave..."
+              class="w-full bg-surface-container-low border border-surface-variant rounded-xl pl-10 pr-4 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
+            />
+          </div>
+
+          <div class="flex items-center gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+            <button class="px-3.5 py-1.5 bg-primary text-white text-xs font-bold rounded-lg shrink-0">Todos (18)</button>
+            <button class="px-3.5 py-1.5 bg-surface-container hover:bg-surface-variant text-on-surface text-xs font-semibold rounded-lg shrink-0">Seguridad</button>
+            <button class="px-3.5 py-1.5 bg-surface-container hover:bg-surface-variant text-on-surface text-xs font-semibold rounded-lg shrink-0">Logística</button>
+            <button class="px-3.5 py-1.5 bg-surface-container hover:bg-surface-variant text-on-surface text-xs font-semibold rounded-lg shrink-0">Ética</button>
+            <button class="px-3.5 py-1.5 bg-surface-container hover:bg-surface-variant text-on-surface text-xs font-semibold rounded-lg shrink-0">Primeros Auxilios</button>
+          </div>
+        </div>
+
+        <!-- Grid de Cursos -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+
+          <!-- Card 1 -->
+          <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-all group flex flex-col">
+            <div class="relative aspect-video overflow-hidden bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFbkZD_BsvSbeyw7h5-5BZuaXYZyp2jnPDt91gWjos_oiFdsX1NI2BHQfsHuSv8kOdRU-MUDTEs3FozHRjqJ8i26RsNW53MGVFA56lOJBxy_ekWLvqCE3sAtXIZA0JpfgWRE13stOwiNkzfCpqlcsoaed1RZxDcncxQEkFtLQ9iVa3IJTgr8xqTVC-TX9hJNkfBjx0c82X15H8H52j2MRIA7nGSev08mi4sgaFPOjchuo0-O5bYgjX" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt="Curso Seguridad" />
+              <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-white text-[11px] font-bold">
+                Nivel Avanzado
+              </div>
+            </div>
+            <div class="p-5 flex-1 flex flex-col">
+              <div class="text-[11px] font-bold text-primary uppercase tracking-wider mb-1">Seguridad en Terreno</div>
+              <h3 class="font-headline font-bold text-base text-on-surface mb-2 group-hover:text-primary transition-colors">
+                Evaluación de Riesgos y Respuesta Táctica
+              </h3>
+              <p class="text-xs text-on-surface-variant line-clamp-2 mb-4 leading-relaxed">
+                Protocolos HOST / HEAT para misiones en entornos de alta hostilidad y crisis activa.
+              </p>
+              <div class="mt-auto pt-4 border-t border-surface-variant flex items-center justify-between">
+                <span class="text-xs text-on-surface-variant font-medium flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">schedule</span> 3.5 hrs
+                </span>
+                <a href="leccion.html" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors">
+                  Ver Módulo
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2 -->
+          <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-all group flex flex-col">
+            <div class="relative aspect-video overflow-hidden bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFbkZD_BsvSbeyw7h5-5BZuaXYZyp2jnPDt91gWjos_oiFdsX1NI2BHQfsHuSv8kOdRU-MUDTEs3FozHRjqJ8i26RsNW53MGVFA56lOJBxy_ekWLvqCE3sAtXIZA0JpfgWRE13stOwiNkzfCpqlcsoaed1RZxDcncxQEkFtLQ9iVa3IJTgr8xqTVC-TX9hJNkfBjx0c82X15H8H52j2MRIA7nGSev08mi4sgaFPOjchuo0-O5bYgjX" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt="Curso Logística" />
+              <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-white text-[11px] font-bold">
+                Intermedio
+              </div>
+            </div>
+            <div class="p-5 flex-1 flex flex-col">
+              <div class="text-[11px] font-bold text-primary uppercase tracking-wider mb-1">Operaciones</div>
+              <h3 class="font-headline font-bold text-base text-on-surface mb-2 group-hover:text-primary transition-colors">
+                Cadena de Suministro Humanitaria y Distribución
+              </h3>
+              <p class="text-xs text-on-surface-variant line-clamp-2 mb-4 leading-relaxed">
+                Gestión de bodegas de emergencia, transporte de raciones y auditoría logística.
+              </p>
+              <div class="mt-auto pt-4 border-t border-surface-variant flex items-center justify-between">
+                <span class="text-xs text-on-surface-variant font-medium flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">schedule</span> 2.0 hrs
+                </span>
+                <a href="leccion.html" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors">
+                  Inscribirme
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3 -->
+          <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-all group flex flex-col">
+            <div class="relative aspect-video overflow-hidden bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDFbkZD_BsvSbeyw7h5-5BZuaXYZyp2jnPDt91gWjos_oiFdsX1NI2BHQfsHuSv8kOdRU-MUDTEs3FozHRjqJ8i26RsNW53MGVFA56lOJBxy_ekWLvqCE3sAtXIZA0JpfgWRE13stOwiNkzfCpqlcsoaed1RZxDcncxQEkFtLQ9iVa3IJTgr8xqTVC-TX9hJNkfBjx0c82X15H8H52j2MRIA7nGSev08mi4sgaFPOjchuo0-O5bYgjX" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" alt="Curso Ética" />
+              <div class="absolute top-3 left-3 bg-black/60 backdrop-blur-md px-2.5 py-1 rounded text-white text-[11px] font-bold">
+                Fundamental
+              </div>
+            </div>
+            <div class="p-5 flex-1 flex flex-col">
+              <div class="text-[11px] font-bold text-primary uppercase tracking-wider mb-1">Ética & Gobernanza</div>
+              <h3 class="font-headline font-bold text-base text-on-surface mb-2 group-hover:text-primary transition-colors">
+                Código de Conducta y Protección PSEA
+              </h3>
+              <p class="text-xs text-on-surface-variant line-clamp-2 mb-4 leading-relaxed">
+                Prevención del abuso de poder, igualdad de trato y mecanismos de reporte confidencial.
+              </p>
+              <div class="mt-auto pt-4 border-t border-surface-variant flex items-center justify-between">
+                <span class="text-xs text-on-surface-variant font-medium flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">schedule</span> 1.5 hrs
+                </span>
+                <span class="px-3 py-1 bg-green-100 text-green-800 rounded-lg text-xs font-bold">
+                  Completado
+                </span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</body>
+</html>
