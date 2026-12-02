@@ -1,9 +1,30 @@
+from datetime import timedelta
+
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.utils import timezone
 
-from courses.models import Curso, Modulo
-from quizzes.models import Examen, IntentoExamen, Pregunta, RespuestaEstudiante
+from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
+from quizzes.models import (
+    Examen,
+    IntentoExamen,
+    OpcionRespuesta,
+    Pregunta,
+    RespuestaEstudiante,
+)
+from quizzes.services.evaluacion import (
+    ExamenSinPreguntasError,
+    ExamenYaAprobadoError,
+    IntentoFinalizadoError,
+    IntentosAgotadosError,
+    ModuloBloqueadoError,
+    TiempoExpiradoError,
+    construir_retroalimentacion_intento,
+    enviar_respuestas_intento,
+    iniciar_intento,
+    obtener_estado_examen_usuario,
+)
 from users.models import CustomUser
 
 
@@ -82,3 +103,192 @@ class QuizzesConstraintsTests(TestCase):
                 RespuestaEstudiante.objects.create(
                     intento=intento, pregunta=self.pregunta
                 )
+
+
+class MotorEvaluacionTests(TestCase):
+    def setUp(self):
+        self.usuario = CustomUser.objects.create_user(
+            username="emp_eval", password="Password123!"
+        )
+        self.curso = Curso.objects.create(
+            titulo="Seguridad Operacional",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.mod1 = Modulo.objects.create(curso=self.curso, titulo="M1", orden=1)
+        self.mod2 = Modulo.objects.create(curso=self.curso, titulo="M2", orden=2)
+        self.leccion_m1 = Leccion.objects.create(
+            modulo=self.mod1,
+            titulo="Lectura M1",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Contenido",
+            orden=1,
+        )
+        ProgresoLeccion.objects.create(
+            usuario=self.usuario, leccion=self.leccion_m1, completado=True
+        )
+        self.asignacion = AsignacionCurso.objects.create(
+            usuario=self.usuario, curso=self.curso
+        )
+
+        self.examen_m1 = Examen.objects.create(
+            modulo=self.mod1,
+            titulo="Quiz M1",
+            puntaje_minimo_aprobacion=70,
+            max_intentos=2,
+            tiempo_limite_minutos=15,
+        )
+        # Pregunta 1: OPCION_UNICA (2 pts)
+        self.p1 = Pregunta.objects.create(
+            examen=self.examen_m1,
+            texto="¿Clave segura?",
+            tipo=Pregunta.Tipo.OPCION_UNICA,
+            puntos=2,
+            orden=1,
+        )
+        self.p1_ok = OpcionRespuesta.objects.create(
+            pregunta=self.p1, texto="12+ caracteres", es_correcta=True
+        )
+        self.p1_bad = OpcionRespuesta.objects.create(
+            pregunta=self.p1, texto="1234", es_correcta=False
+        )
+
+        # Pregunta 2: OPCION_MULTIPLE (2 pts)
+        self.p2 = Pregunta.objects.create(
+            examen=self.examen_m1,
+            texto="¿Medidas válidas?",
+            tipo=Pregunta.Tipo.OPCION_MULTIPLE,
+            puntos=2,
+            orden=2,
+        )
+        self.p2_ok1 = OpcionRespuesta.objects.create(
+            pregunta=self.p2, texto="MFA", es_correcta=True
+        )
+        self.p2_ok2 = OpcionRespuesta.objects.create(
+            pregunta=self.p2, texto="VPN", es_correcta=True
+        )
+        self.p2_bad = OpcionRespuesta.objects.create(
+            pregunta=self.p2, texto="Compartir clave", es_correcta=False
+        )
+
+        # Pregunta 3: VERDADERO_FALSO (1 pt)
+        self.p3 = Pregunta.objects.create(
+            examen=self.examen_m1,
+            texto="¿Reportar phishing?",
+            tipo=Pregunta.Tipo.VERDADERO_FALSO,
+            puntos=1,
+            orden=3,
+        )
+        self.p3_ok = OpcionRespuesta.objects.create(
+            pregunta=self.p3, texto="Verdadero", es_correcta=True
+        )
+        self.p3_bad = OpcionRespuesta.objects.create(
+            pregunta=self.p3, texto="Falso", es_correcta=False
+        )
+
+        # Examen módulo 2 (bloqueado hasta aprobar M1)
+        self.examen_m2 = Examen.objects.create(modulo=self.mod2, titulo="Quiz M2")
+        Pregunta.objects.create(examen=self.examen_m2, texto="P M2", orden=1)
+
+        # Examen vacío
+        self.examen_vacio = Examen.objects.create(curso=self.curso, titulo="Vacío")
+
+    def test_calificacion_multitipo_retroalimentacion_y_cierre_asignacion(self):
+        # Bloqueo módulo 2 y examen vacío
+        with self.assertRaises(ModuloBloqueadoError):
+            iniciar_intento(self.usuario, self.examen_m2)
+        with self.assertRaises(ExamenSinPreguntasError):
+            iniciar_intento(self.usuario, self.examen_vacio)
+
+        # Intento 1: reprueba (1/5 = 20%); además intenta inyectar opción de p3 dentro de p1
+        i1 = iniciar_intento(self.usuario, self.examen_m1)
+        self.assertEqual(i1.numero_intento, 1)
+
+        # Retomar intento abierto devuelve el mismo
+        self.assertEqual(iniciar_intento(self.usuario, self.examen_m1).id, i1.id)
+
+        enviar_respuestas_intento(
+            i1,
+            {
+                self.p1.id: [self.p3_ok.id],  # Opción ajena debe ignorarse
+                self.p2.id: [self.p2_ok1.id],  # Parcial en múltiple => 0 pts
+                self.p3.id: [self.p3_ok.id],  # Correcta => 1 pt
+            },
+        )
+        i1.refresh_from_db()
+        self.assertEqual(i1.puntaje_obtenido, 20)
+        self.assertFalse(i1.aprobado)
+        self.assertIsNotNone(i1.fecha_finalizacion)
+        self.assertEqual(
+            RespuestaEstudiante.objects.filter(intento=i1, pregunta=self.p1).get().opciones_seleccionadas.count(),
+            0,
+        )
+
+        # No permite reenviar intento finalizado
+        with self.assertRaises(IntentoFinalizadoError):
+            enviar_respuestas_intento(i1, {})
+
+        # Retroalimentación oculta respuestas correctas porque quedan intentos
+        fb1 = construir_retroalimentacion_intento(i1)
+        self.assertIsNone(fb1[0]["opciones_correctas"])
+        self.assertFalse(fb1[0]["es_correcta"])
+        self.assertTrue(fb1[2]["es_correcta"])
+
+        # Intento 2: aprueba con 80% (p1 + p2 = 4/5)
+        i2 = iniciar_intento(self.usuario, self.examen_m1)
+        self.assertEqual(i2.numero_intento, 2)
+        enviar_respuestas_intento(
+            i2,
+            {
+                self.p1.id: self.p1_ok.id,
+                self.p2.id: [self.p2_ok1.id, self.p2_ok2.id],
+                self.p3.id: self.p3_bad.id,
+            },
+        )
+        i2.refresh_from_db()
+        self.assertEqual(i2.puntaje_obtenido, 80)
+        self.assertTrue(i2.aprobado)
+
+        # Al aprobar revela respuestas correctas
+        fb2 = construir_retroalimentacion_intento(i2)
+        self.assertIsNotNone(fb2[0]["opciones_correctas"])
+
+        # Ya aprobado bloquea nuevos intentos
+        with self.assertRaises(ExamenYaAprobadoError):
+            iniciar_intento(self.usuario, self.examen_m1)
+
+        # Desbloquea examen módulo 2
+        estado_m2 = obtener_estado_examen_usuario(self.usuario, self.examen_m2)
+        self.assertTrue(estado_m2["puede_iniciar"])
+
+        # Si el curso no tiene examen pendiente en M2 y se completa M2, asignación pasa a COMPLETADO
+        self.examen_m2.delete()
+        from courses.services.progreso import sincronizar_estado_asignacion
+
+        sincronizar_estado_asignacion(self.usuario, self.curso)
+        self.asignacion.refresh_from_db()
+        self.assertEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)
+
+    def test_limite_intentos_y_tiempo_expirado(self):
+        t0 = timezone.now()
+        i1 = iniciar_intento(self.usuario, self.examen_m1, ahora=t0)
+        # Enviar pasados 20 minutos (> 15 min) persiste intento con puntaje 0 y lanza TiempoExpiradoError
+        with self.assertRaises(TiempoExpiradoError):
+            enviar_respuestas_intento(
+                i1,
+                {self.p1.id: self.p1_ok.id},
+                ahora=t0 + timedelta(minutes=20),
+            )
+        i1.refresh_from_db()
+        self.assertEqual(i1.puntaje_obtenido, 0)
+        self.assertFalse(i1.aprobado)
+        self.assertIsNotNone(i1.fecha_finalizacion)
+
+        # Intento 2 reprobado -> agota max_intentos=2 y revela respuestas en retroalimentación
+        i2 = iniciar_intento(self.usuario, self.examen_m1, ahora=t0 + timedelta(minutes=21))
+        enviar_respuestas_intento(i2, {}, ahora=t0 + timedelta(minutes=22))
+        fb2 = construir_retroalimentacion_intento(i2)
+        self.assertIsNotNone(fb2[0]["opciones_correctas"])
+
+        with self.assertRaises(IntentosAgotadosError):
+            iniciar_intento(self.usuario, self.examen_m1, ahora=t0 + timedelta(minutes=25))

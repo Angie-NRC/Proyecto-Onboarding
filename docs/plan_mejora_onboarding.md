@@ -113,27 +113,27 @@ erDiagram
 ## 4. Plan de Implementación por Fases
 
 ### Fase 1: Infraestructura, Base de Datos y Aplicaciones Modulares
-- [ ] Respaldar la base de datos actual `db.sqlite3`.
-- [ ] Instalar y configurar **PostgreSQL** en el entorno local de Windows y generar el archivo `docker-compose.yml` de respaldo.
-- [ ] Configurar variables de entorno (`.env` con `python-dotenv`), adaptador `psycopg[binary]` para PostgreSQL (Local / Amazon RDS) y almacenamiento condicional en **Amazon S3** (`django-storages` + `boto3`).
-- [ ] Archivar o limpiar la carpeta `nueva templates/` y templates obsoletos.
-- [ ] Crear las aplicaciones modulares: `users`, `courses`, `quizzes`, `dashboard`.
-- [ ] Configurar `settings.py` con `AUTH_USER_MODEL = 'users.CustomUser'`.
+- [x] Respaldar la base de datos actual `db.sqlite3`.
+- [x] Instalar y configurar **PostgreSQL** en el entorno local de Windows y generar el archivo `docker-compose.yml` de respaldo.
+- [x] Configurar variables de entorno (`.env` con `python-dotenv`), adaptador `psycopg[binary]` para PostgreSQL (Local / Amazon RDS) y almacenamiento condicional en **Amazon S3** (`django-storages` + `boto3`).
+- [x] Archivar o limpiar la carpeta `nueva templates/` y templates obsoletos.
+- [x] Crear las aplicaciones modulares: `users`, `courses`, `quizzes`, `dashboard`.
+- [x] Configurar `settings.py` con `AUTH_USER_MODEL = 'users.CustomUser'`.
 
 ### Fase 2: Modelos, Migraciones en PostgreSQL y Script de Migración de Datos
-- [ ] Definir los modelos en sus respectivas aplicaciones siguiendo las directrices acordadas.
-- [ ] Ejecutar las migraciones iniciales sobre PostgreSQL.
-- [ ] Desarrollar y ejecutar el script de extracción y carga (ETL) para transferir los 5 cursos, lecciones de video y usuarios desde el archivo `db.sqlite3` antiguo hacia PostgreSQL.
+- [x] Definir los modelos en sus respectivas aplicaciones siguiendo las directrices acordadas.
+- [x] Ejecutar las migraciones iniciales sobre PostgreSQL.
+- [x] Desarrollar y ejecutar el script de extracción y carga (ETL) para transferir los 5 cursos, lecciones de video y usuarios desde el archivo `db.sqlite3` antiguo hacia PostgreSQL.
 
 ### Fase 3: Lógica de Negocio y Servicios (Back-end)
-- [ ] Implementar el módulo de autenticación con **MSAL** (`users/services/microsoft_auth.py`):
+- [x] Implementar el módulo de autenticación con **MSAL** (`users/services/microsoft_auth.py`):
   - Flujo de login con Azure Entra ID / Microsoft 365.
   - Consulta a Microsoft Graph API (`GET /v1.0/me`) para extraer nombre, email, cargo (`jobTitle`), departamento y país/oficina.
   - Sincronización automática de perfil con resolución de equivalencias (`MapeoUnidadAzure`, `MapeoPaisAzure`).
   - Modo simulado (Mock Login) configurable vía variables de entorno (`AZURE_MOCK_LOGIN=True`) para desarrollo local sin depender del registro en Azure Portal.
-- [ ] Implementar el visor polimórfico de lecciones (soporte para embeds de video, lectura markdown/HTML y visor de PDFs).
-- [ ] Implementar el motor de cálculo y auditoría de exámenes con notas configurables y almacenamiento de respuestas.
-- [ ] Implementar la regla de asignación automática de cursos al crear o sincronizar empleados según cargo/unidad/país.
+- [x] Implementar el visor polimórfico de lecciones (soporte para embeds de video, lectura markdown/HTML y visor de PDFs).
+- [x] Implementar el motor de cálculo y auditoría de exámenes con notas configurables y almacenamiento de respuestas.
+- [x] Implementar la regla de asignación automática de cursos al crear o sincronizar empleados según cargo/unidad/país.
 
 ### Fase 4: Frontend y Consolidación de Interfaces
 - [ ] Integrar las plantillas existentes (`dashboard.html`, `catalogo.html`, `leccion.html`, `cuestionario.html`, `reportes_admin.html`) con las nuevas apps.

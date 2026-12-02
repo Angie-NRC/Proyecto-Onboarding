@@ -1,10 +1,29 @@
-from django.core.exceptions import ValidationError
+from datetime import date, timedelta
+
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
-from users.models import CustomUser
+from courses.services.asignaciones import (
+    inscribir_curso_optativo,
+    recalcular_asignaciones_curso,
+    recalcular_asignaciones_usuario,
+)
+from courses.services.lecciones import (
+    preparar_contexto_leccion,
+    renderizar_lectura_segura,
+    resolver_embed_video,
+    usuario_puede_ver_curso,
+)
+from courses.services.progreso import (
+    calcular_progreso_curso,
+    marcar_leccion_completada,
+    modulo_desbloqueado,
+)
+from quizzes.models import Examen, IntentoExamen, Pregunta
+from users.models import CustomUser, Pais, Unidad
 
 
 class LeccionValidationTests(TestCase):
@@ -116,3 +135,264 @@ class OrderingAndConstraintsTests(TestCase):
                 ProgresoLeccion.objects.create(
                     usuario=self.user, leccion=leccion, completado=False
                 )
+
+
+class AsignacionesServiceTests(TestCase):
+    def setUp(self):
+        self.pais_co = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.pais_gt = Pais.objects.create(nombre="Guatemala", codigo="GT")
+        self.unidad_ict = Unidad.objects.create(nombre="ICT")
+        self.unidad_ops = Unidad.objects.create(nombre="Operaciones")
+
+        self.user_co_ict = CustomUser.objects.create_user(
+            username="emp_co_ict",
+            password="Password123!",
+            pais=self.pais_co,
+            unidad=self.unidad_ict,
+        )
+
+        self.curso_global = Curso.objects.create(
+            titulo="Ética Corporativa",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.curso_ict_co = Curso.objects.create(
+            titulo="Seguridad ICT CO",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.curso_ict_co.unidades_objetivo.add(self.unidad_ict)
+        self.curso_ict_co.paises_objetivo.add(self.pais_co)
+
+        self.curso_gt = Curso.objects.create(
+            titulo="Normativa Guatemala",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.curso_gt.paises_objetivo.add(self.pais_gt)
+
+        self.curso_borrador = Curso.objects.create(
+            titulo="Borrador Obligatorio",
+            estado=Curso.Estado.BORRADOR,
+            es_obligatorio=True,
+        )
+        self.curso_optativo = Curso.objects.create(
+            titulo="Excel Avanzado",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=False,
+        )
+
+    def test_recalcular_asignaciones_usuario_y_vencimiento(self):
+        hoy = date(2026, 12, 1)
+        res = recalcular_asignaciones_usuario(self.user_co_ict, fecha_referencia=hoy)
+        self.assertEqual(res["creadas"], 2)
+
+        asign_global = AsignacionCurso.objects.get(
+            usuario=self.user_co_ict, curso=self.curso_global
+        )
+        self.assertEqual(asign_global.fecha_limite, hoy + timedelta(days=30))
+        self.assertFalse(
+            AsignacionCurso.objects.filter(
+                usuario=self.user_co_ict, curso=self.curso_gt
+            ).exists()
+        )
+        self.assertFalse(
+            AsignacionCurso.objects.filter(
+                usuario=self.user_co_ict, curso=self.curso_borrador
+            ).exists()
+        )
+
+        # Marcar completado uno y vencer el otro
+        asign_global.estado = AsignacionCurso.Estado.COMPLETADO
+        asign_global.fecha_limite = hoy - timedelta(days=1)
+        asign_global.save()
+
+        asign_ict = AsignacionCurso.objects.get(
+            usuario=self.user_co_ict, curso=self.curso_ict_co
+        )
+        asign_ict.fecha_limite = hoy - timedelta(days=2)
+        asign_ict.save()
+
+        res2 = recalcular_asignaciones_usuario(self.user_co_ict, fecha_referencia=hoy)
+        self.assertEqual(res2["creadas"], 0)
+        self.assertEqual(res2["vencidas"], 1)
+
+        asign_global.refresh_from_db()
+        asign_ict.refresh_from_db()
+        self.assertEqual(asign_global.estado, AsignacionCurso.Estado.COMPLETADO)
+        self.assertEqual(asign_ict.estado, AsignacionCurso.Estado.VENCIDO)
+
+    def test_inscribir_optativo_y_recalcular_por_curso(self):
+        asign, creada = inscribir_curso_optativo(self.user_co_ict, self.curso_optativo)
+        self.assertTrue(creada)
+        self.assertIsNone(asign.fecha_limite)
+
+        with self.assertRaises(ValidationError):
+            inscribir_curso_optativo(self.user_co_ict, self.curso_borrador)
+
+        otro_ict = CustomUser.objects.create_user(
+            username="otro_ict",
+            password="Password123!",
+            pais=self.pais_co,
+            unidad=self.unidad_ict,
+        )
+        res_curso = recalcular_asignaciones_curso(self.curso_ict_co)
+        self.assertGreaterEqual(res_curso["creadas"], 2)
+        self.assertTrue(
+            AsignacionCurso.objects.filter(
+                usuario=otro_ict, curso=self.curso_ict_co
+            ).exists()
+        )
+
+
+class LeccionesVisorServiceTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_visor", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_visor", password="Password123!", rol=CustomUser.Rol.INSTRUCTOR
+        )
+        self.curso_pub = Curso.objects.create(
+            titulo="Curso Pub", estado=Curso.Estado.PUBLICADO
+        )
+        self.curso_borr = Curso.objects.create(
+            titulo="Curso Borr", estado=Curso.Estado.BORRADOR
+        )
+        self.modulo = Modulo.objects.create(curso=self.curso_pub, titulo="M1", orden=1)
+
+    def test_permisos_y_embeds_video(self):
+        self.assertTrue(usuario_puede_ver_curso(self.empleado, self.curso_pub))
+        self.assertFalse(usuario_puede_ver_curso(self.empleado, self.curso_borr))
+        self.assertTrue(usuario_puede_ver_curso(self.instructor, self.curso_borr))
+
+        yt = resolver_embed_video("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        self.assertEqual(
+            yt,
+            {
+                "valido": True,
+                "proveedor": "youtube",
+                "embed_url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            },
+        )
+        yt_short = resolver_embed_video("https://youtu.be/abc123")
+        self.assertEqual(yt_short["embed_url"], "https://www.youtube.com/embed/abc123")
+        vimeo = resolver_embed_video("https://vimeo.com/987654")
+        self.assertEqual(vimeo["embed_url"], "https://player.vimeo.com/video/987654")
+        loom = resolver_embed_video("https://www.loom.com/share/xyz999")
+        self.assertEqual(loom["embed_url"], "https://www.loom.com/embed/xyz999")
+        drive = resolver_embed_video("https://drive.google.com/file/d/fileABC/view")
+        self.assertEqual(
+            drive["embed_url"], "https://drive.google.com/file/d/fileABC/preview"
+        )
+
+        mal = resolver_embed_video("javascript:alert(1)")
+        self.assertFalse(mal["valido"])
+
+    def test_lectura_segura_xss_y_contexto_polimorfico(self):
+        html = renderizar_lectura_segura(
+            "# Título\n\nTexto con **negrita** y <script>alert(1)</script>\n\n- Punto 1"
+        )
+        self.assertIn("<h1>Título</h1>", html)
+        self.assertIn("<strong>negrita</strong>", html)
+        self.assertIn("<ul>", html)
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
+        l_video = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="Video YT",
+            tipo=Leccion.Tipo.VIDEO,
+            video_url="https://youtu.be/demo1",
+            orden=1,
+        )
+        ctx_v = preparar_contexto_leccion(l_video)
+        self.assertEqual(ctx_v["modo"], "embed")
+        self.assertEqual(ctx_v["proveedor"], "youtube")
+
+        l_lectura = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="Lectura",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="## Bienvenida",
+            orden=2,
+        )
+        ctx_l = preparar_contexto_leccion(l_lectura)
+        self.assertIn("<h2>Bienvenida</h2>", ctx_l["html_lectura"])
+
+        l_doc = Leccion(
+            modulo=self.modulo,
+            titulo="Manual PDF",
+            tipo=Leccion.Tipo.DOCUMENTO,
+        )
+        l_doc.archivo_documento.name = "lecciones/documentos/guia.pdf"
+        ctx_d = preparar_contexto_leccion(l_doc)
+        self.assertTrue(ctx_d["es_pdf"])
+        self.assertEqual(ctx_d["extension"], ".pdf")
+
+
+class ProgresoYDesbloqueoTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_prog", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_prog", password="Password123!", rol=CustomUser.Rol.INSTRUCTOR
+        )
+        self.curso = Curso.objects.create(
+            titulo="Ruta Completa",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.mod1 = Modulo.objects.create(curso=self.curso, titulo="Módulo 1", orden=1)
+        self.mod2 = Modulo.objects.create(curso=self.curso, titulo="Módulo 2", orden=2)
+
+        self.l1 = Leccion.objects.create(
+            modulo=self.mod1,
+            titulo="L1",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Uno",
+            orden=1,
+        )
+        self.l2 = Leccion.objects.create(
+            modulo=self.mod2,
+            titulo="L2",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Dos",
+            orden=1,
+        )
+        self.examen_m1 = Examen.objects.create(modulo=self.mod1, titulo="Examen M1")
+        Pregunta.objects.create(examen=self.examen_m1, texto="P1", orden=1)
+        self.asignacion = AsignacionCurso.objects.create(
+            usuario=self.empleado, curso=self.curso
+        )
+
+    def test_bloqueo_condicional_y_transicion_estado(self):
+        self.assertTrue(modulo_desbloqueado(self.empleado, self.mod1))
+        self.assertFalse(modulo_desbloqueado(self.empleado, self.mod2))
+        self.assertTrue(modulo_desbloqueado(self.instructor, self.mod2))
+
+        with self.assertRaises(PermissionDenied):
+            marcar_leccion_completada(self.empleado, self.l2)
+
+        marcar_leccion_completada(self.empleado, self.l1)
+        self.asignacion.refresh_from_db()
+        self.assertEqual(self.asignacion.estado, AsignacionCurso.Estado.EN_PROCESO)
+
+        # Aprobar examen del módulo 1 desbloquea módulo 2
+        IntentoExamen.objects.create(
+            usuario=self.empleado,
+            examen=self.examen_m1,
+            numero_intento=1,
+            puntaje_obtenido=100,
+            aprobado=True,
+        )
+        self.assertTrue(modulo_desbloqueado(self.empleado, self.mod2))
+
+        marcar_leccion_completada(self.empleado, self.l2)
+        progreso = calcular_progreso_curso(self.empleado, self.curso)
+        self.assertEqual(progreso["porcentaje_lecciones"], 100)
+        self.assertTrue(progreso["curso_completado"])
+
+        self.asignacion.refresh_from_db()
+        self.assertEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)

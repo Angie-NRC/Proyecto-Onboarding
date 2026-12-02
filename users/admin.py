@@ -1,7 +1,22 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 
 from .models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
+
+
+@admin.action(description="Recalcular asignaciones obligatorias")
+def recalcular_asignaciones_seleccionados(modeladmin, request, queryset):
+    from courses.services.asignaciones import recalcular_asignaciones_usuario
+
+    total_creadas = 0
+    for usuario in queryset:
+        res = recalcular_asignaciones_usuario(usuario)
+        total_creadas += res["creadas"]
+    modeladmin.message_user(
+        request,
+        f"Asignaciones recalculadas para {queryset.count()} usuario(s). Nuevas creadas: {total_creadas}.",
+        level=messages.SUCCESS,
+    )
 
 
 @admin.register(CustomUser)
@@ -19,6 +34,7 @@ class CustomUserAdmin(UserAdmin):
     )
     list_filter = ("rol", "unidad", "pais", "is_staff", "is_superuser", "is_active")
     search_fields = ("username", "email", "first_name", "last_name", "cargo", "azure_oid")
+    actions = [recalcular_asignaciones_seleccionados]
     fieldsets = UserAdmin.fieldsets + (
         (
             "Perfil Organizacional y SSO",
@@ -41,6 +57,17 @@ class CustomUserAdmin(UserAdmin):
             {"fields": ("email", "rol", "cargo", "pais", "unidad", "fecha_ingreso")},
         ),
     )
+
+    def save_model(self, request, obj, form, change):
+        cambio_organizacion = not change or (
+            form is not None
+            and any(campo in form.changed_data for campo in ("unidad", "pais", "is_active"))
+        )
+        super().save_model(request, obj, form, change)
+        if cambio_organizacion:
+            from courses.services.asignaciones import recalcular_asignaciones_usuario
+
+            recalcular_asignaciones_usuario(obj)
 
 
 @admin.register(Pais)

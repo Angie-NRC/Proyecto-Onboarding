@@ -137,3 +137,26 @@ else:
     }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Autenticación y Microsoft Entra ID (SSO / Graph API)
+LOGIN_URL = "users:login"
+LOGIN_REDIRECT_URL = "/admin/"
+LOGOUT_REDIRECT_URL = "users:login"
+
+AZURE_CLIENT_ID = os.getenv("AZURE_CLIENT_ID", "").strip()
+AZURE_CLIENT_SECRET = os.getenv("AZURE_CLIENT_SECRET", "").strip()
+AZURE_TENANT_ID = os.getenv("AZURE_TENANT_ID", "").strip()
+AZURE_REDIRECT_URI = os.getenv(
+    "AZURE_REDIRECT_URI", "http://127.0.0.1:8000/auth/microsoft/callback/"
+).strip()
+AZURE_MOCK_LOGIN = os.getenv("AZURE_MOCK_LOGIN", "False").strip().lower() in (
+    "1",
+    "true",
+    "yes",
+    "on",
+)
+
+# Reglas de Onboarding
+ONBOARDING_DEFAULT_DEADLINE_DAYS = int(
+    os.getenv("ONBOARDING_DEFAULT_DEADLINE_DAYS", "30")
+)

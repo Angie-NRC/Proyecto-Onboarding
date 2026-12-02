@@ -1,0 +1,145 @@
+from datetime import date, timedelta
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from courses.models import AsignacionCurso, Curso
+from users.models import CustomUser
+
+
+def _dias_plazo_default() -> int:
+    return max(1, int(getattr(settings, "ONBOARDING_DEFAULT_DEADLINE_DAYS", 30)))
+
+
+def curso_aplica_a_usuario(curso: Curso, usuario: CustomUser) -> bool:
+    """Determina si un curso obligatorio publicado corresponde al perfil del usuario."""
+    if curso.estado != Curso.Estado.PUBLICADO or not curso.es_obligatorio:
+        return False
+
+    unidades_ids = {u.id for u in curso.unidades_objetivo.all()}
+    if unidades_ids and usuario.unidad_id not in unidades_ids:
+        return False
+
+    paises_ids = {p.id for p in curso.paises_objetivo.all()}
+    if paises_ids and usuario.pais_id not in paises_ids:
+        return False
+
+    return True
+
+
+def recalcular_asignaciones_usuario(
+    usuario: CustomUser, fecha_referencia: date | None = None
+) -> dict[str, int]:
+    """Crea asignaciones obligatorias faltantes y actualiza estados vencidos del usuario."""
+    hoy = fecha_referencia or timezone.localdate()
+    fecha_limite_default = hoy + timedelta(days=_dias_plazo_default())
+
+    creadas = 0
+    existentes_count = 0
+    vencidas = 0
+
+    with transaction.atomic():
+        if usuario.is_active:
+            cursos_obligatorios = Curso.objects.filter(
+                estado=Curso.Estado.PUBLICADO,
+                es_obligatorio=True,
+            ).prefetch_related("unidades_objetivo", "paises_objetivo")
+
+            existentes = {
+                a.curso_id: a
+                for a in AsignacionCurso.objects.filter(usuario=usuario)
+            }
+
+            for curso in cursos_obligatorios:
+                if not curso_aplica_a_usuario(curso, usuario):
+                    continue
+                if curso.id in existentes:
+                    existentes_count += 1
+                else:
+                    AsignacionCurso.objects.create(
+                        usuario=usuario,
+                        curso=curso,
+                        fecha_limite=fecha_limite_default,
+                        estado=AsignacionCurso.Estado.PENDIENTE,
+                    )
+                    creadas += 1
+
+        pendientes_revision = AsignacionCurso.objects.filter(usuario=usuario).exclude(
+            estado=AsignacionCurso.Estado.COMPLETADO
+        )
+        for asignacion in pendientes_revision:
+            if (
+                asignacion.fecha_limite
+                and asignacion.fecha_limite < hoy
+                and asignacion.estado != AsignacionCurso.Estado.VENCIDO
+            ):
+                asignacion.estado = AsignacionCurso.Estado.VENCIDO
+                asignacion.save(update_fields=["estado"])
+                vencidas += 1
+
+    return {
+        "creadas": creadas,
+        "vencidas": vencidas,
+        "existentes": existentes_count,
+    }
+
+
+def recalcular_asignaciones_curso(
+    curso: Curso, fecha_referencia: date | None = None
+) -> dict[str, int]:
+    """Asigna un curso obligatorio publicado a todos los usuarios activos aplicables."""
+    if curso.estado != Curso.Estado.PUBLICADO or not curso.es_obligatorio:
+        return {"creadas": 0, "existentes": 0}
+
+    hoy = fecha_referencia or timezone.localdate()
+    fecha_limite_default = hoy + timedelta(days=_dias_plazo_default())
+
+    unidades_ids = list(curso.unidades_objetivo.values_list("id", flat=True))
+    paises_ids = list(curso.paises_objetivo.values_list("id", flat=True))
+
+    usuarios_qs = CustomUser.objects.filter(is_active=True)
+    if unidades_ids:
+        usuarios_qs = usuarios_qs.filter(unidad_id__in=unidades_ids)
+    if paises_ids:
+        usuarios_qs = usuarios_qs.filter(pais_id__in=paises_ids)
+
+    creadas = 0
+    existentes_count = 0
+
+    with transaction.atomic():
+        ya_asignados = set(
+            AsignacionCurso.objects.filter(curso=curso).values_list(
+                "usuario_id", flat=True
+            )
+        )
+        for usuario_id in usuarios_qs.values_list("id", flat=True):
+            if usuario_id in ya_asignados:
+                existentes_count += 1
+                continue
+            AsignacionCurso.objects.create(
+                usuario_id=usuario_id,
+                curso=curso,
+                fecha_limite=fecha_limite_default,
+                estado=AsignacionCurso.Estado.PENDIENTE,
+            )
+            creadas += 1
+
+    return {"creadas": creadas, "existentes": existentes_count}
+
+
+def inscribir_curso_optativo(
+    usuario: CustomUser, curso: Curso
+) -> tuple[AsignacionCurso, bool]:
+    """Inscribe a un usuario en un curso publicado no obligatorio (o recupera su asignación)."""
+    if curso.estado != Curso.Estado.PUBLICADO:
+        raise ValidationError("Solo es posible inscribirse a cursos publicados.")
+    return AsignacionCurso.objects.get_or_create(
+        usuario=usuario,
+        curso=curso,
+        defaults={
+            "fecha_limite": None,
+            "estado": AsignacionCurso.Estado.PENDIENTE,
+        },
+    )

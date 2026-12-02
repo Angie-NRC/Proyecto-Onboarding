@@ -1,6 +1,21 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 
 from .models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
+
+
+@admin.action(description="Recalcular asignaciones a usuarios objetivo")
+def recalcular_asignaciones_cursos_seleccionados(modeladmin, request, queryset):
+    from courses.services.asignaciones import recalcular_asignaciones_curso
+
+    total_creadas = 0
+    for curso in queryset:
+        res = recalcular_asignaciones_curso(curso)
+        total_creadas += res["creadas"]
+    modeladmin.message_user(
+        request,
+        f"Asignaciones recalculadas para {queryset.count()} curso(s). Nuevas creadas: {total_creadas}.",
+        level=messages.SUCCESS,
+    )
 
 
 class ModuloInline(admin.TabularInline):
@@ -37,6 +52,7 @@ class CursoAdmin(admin.ModelAdmin):
     list_filter = ("estado", "es_obligatorio", "generado_por_ia", "unidades_objetivo", "paises_objetivo")
     search_fields = ("titulo", "descripcion")
     filter_horizontal = ("unidades_objetivo", "paises_objetivo")
+    actions = [recalcular_asignaciones_cursos_seleccionados]
     inlines = [ModuloInline]
 
 

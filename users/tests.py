@@ -3,14 +3,24 @@ from pathlib import Path
 import sqlite3
 import tempfile
 
+from unittest.mock import MagicMock, patch
+
 from django.contrib.auth.hashers import make_password
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
-from django.test import TestCase
+from django.test import TestCase, override_settings
+from django.urls import reverse
 
-from courses.models import Curso, Leccion, Modulo, ProgresoLeccion
+from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from quizzes.models import Examen, IntentoExamen, OpcionRespuesta, Pregunta
 from users.models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
+from users.services.microsoft_auth import (
+    MicrosoftAuthError,
+    generar_url_autorizacion,
+    intercambiar_codigo_por_token,
+    obtener_perfil_graph,
+    sincronizar_usuario_microsoft,
+)
 
 
 class CustomUserModelTests(TestCase):
@@ -349,3 +359,229 @@ class MigrarLegacyCommandTests(TestCase):
             self.assertEqual(ProgresoLeccion.objects.count(), 2)
             self.assertNotIn("_creados:", salida2)
             self.assertIn("cursos_actualizados: 2", salida2)
+
+
+class MicrosoftAuthServiceTests(TestCase):
+    def setUp(self):
+        self.pais_co = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.pais_pe = Pais.objects.create(nombre="Perú", codigo="PE")
+        self.unidad_ict = Unidad.objects.create(nombre="ICT")
+        self.unidad_rrhh = Unidad.objects.create(nombre="Talento Humano")
+
+        MapeoUnidadAzure.objects.create(texto_azure="Information Technology", unidad=self.unidad_ict)
+        MapeoUnidadAzure.objects.create(texto_azure="RRHH", unidad=self.unidad_rrhh)
+        MapeoPaisAzure.objects.create(texto_azure="CO", pais=self.pais_co)
+        MapeoPaisAzure.objects.create(texto_azure="Lima Office", pais=self.pais_pe)
+
+        self.curso_ict_co = Curso.objects.create(
+            titulo="Inducción ICT Colombia",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.curso_ict_co.unidades_objetivo.add(self.unidad_ict)
+        self.curso_ict_co.paises_objetivo.add(self.pais_co)
+
+        self.curso_rrhh = Curso.objects.create(
+            titulo="Inducción RRHH",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.curso_rrhh.unidades_objetivo.add(self.unidad_rrhh)
+
+    @override_settings(
+        AZURE_CLIENT_ID="cid-123",
+        AZURE_CLIENT_SECRET="sec-456",
+        AZURE_TENANT_ID="ten-789",
+        AZURE_REDIRECT_URI="http://localhost:8000/auth/microsoft/callback/",
+    )
+    @patch("users.services.microsoft_auth.msal.ConfidentialClientApplication")
+    def test_generar_url_e_intercambiar_token_msal(self, mock_msal_cls):
+        mock_app = MagicMock()
+        mock_app.get_authorization_request_url.return_value = "https://login.microsoftonline.com/auth"
+        mock_app.acquire_token_by_authorization_code.return_value = {"access_token": "tok-abc"}
+        mock_msal_cls.return_value = mock_app
+
+        url = generar_url_autorizacion(state="state-xyz")
+        self.assertEqual(url, "https://login.microsoftonline.com/auth")
+
+        token = intercambiar_codigo_por_token("code-123")
+        self.assertEqual(token["access_token"], "tok-abc")
+
+        mock_app.acquire_token_by_authorization_code.return_value = {
+            "error": "invalid_grant",
+            "error_description": "Código expirado",
+        }
+        with self.assertRaises(MicrosoftAuthError):
+            intercambiar_codigo_por_token("code-malo")
+
+    @patch("users.services.microsoft_auth.requests.get")
+    def test_obtener_perfil_graph_ok_y_error(self, mock_get):
+        resp_ok = MagicMock(status_code=200)
+        resp_ok.json.return_value = {"id": "oid-1", "displayName": "Ana"}
+        mock_get.return_value = resp_ok
+
+        datos = obtener_perfil_graph("token-valido")
+        self.assertEqual(datos["id"], "oid-1")
+
+        resp_err = MagicMock(status_code=401)
+        mock_get.return_value = resp_err
+        with self.assertRaises(MicrosoftAuthError):
+            obtener_perfil_graph("token-invalido")
+
+    def test_sincronizar_usuario_microsoft_crea_actualiza_y_asigna(self):
+        payload_1 = {
+            "id": "oid-laura-01",
+            "givenName": "Laura",
+            "surname": "Gómez",
+            "mail": "laura@nrc.no",
+            "userPrincipalName": "laura@nrc.no",
+            "jobTitle": "Analista TI",
+            "department": "  information technology ",
+            "country": "co",
+            "officeLocation": "Bogota",
+        }
+        user, creado = sincronizar_usuario_microsoft(payload_1)
+        self.assertTrue(creado)
+        self.assertFalse(user.has_usable_password())
+        self.assertEqual(user.unidad, self.unidad_ict)
+        self.assertEqual(user.pais, self.pais_co)
+        self.assertEqual(user.rol, CustomUser.Rol.EMPLEADO)
+        self.assertTrue(
+            AsignacionCurso.objects.filter(usuario=user, curso=self.curso_ict_co).exists()
+        )
+        self.assertFalse(
+            AsignacionCurso.objects.filter(usuario=user, curso=self.curso_rrhh).exists()
+        )
+
+        # Segundo login con cambio de puesto, departamento y alias sin mapeo no corrompe
+        payload_2 = {
+            "id": "oid-laura-01",
+            "givenName": "Laura",
+            "surname": "Gómez",
+            "mail": "laura@nrc.no",
+            "userPrincipalName": "laura@nrc.no",
+            "jobTitle": "Especialista RRHH",
+            "department": "RRHH",
+            "country": "PaisDesconocido",
+            "officeLocation": "OficinaDesconocida",
+        }
+        user2, creado2 = sincronizar_usuario_microsoft(payload_2)
+        self.assertFalse(creado2)
+        self.assertEqual(user2.id, user.id)
+        self.assertEqual(user2.cargo, "Especialista RRHH")
+        self.assertEqual(user2.unidad, self.unidad_rrhh)
+        self.assertEqual(user2.pais, self.pais_co)  # Conserva pais previo
+        self.assertEqual(Unidad.objects.count(), 2)  # No crea basura
+        self.assertTrue(
+            AsignacionCurso.objects.filter(usuario=user2, curso=self.curso_rrhh).exists()
+        )
+
+
+class AuthViewsTests(TestCase):
+    def setUp(self):
+        self.u1 = CustomUser.objects.create_user(
+            username="admin", email="compartido@nrc.no", password="Password123!"
+        )
+        self.u2 = CustomUser.objects.create_user(
+            username="ADMIN", email="compartido@nrc.no", password="Password456!"
+        )
+        self.u_unico = CustomUser.objects.create_user(
+            username="unico.user", email="unico@nrc.no", password="Password789!"
+        )
+
+    def test_login_local_y_bloqueo_open_redirect(self):
+        resp_get = self.client.get(reverse("users:login"))
+        self.assertEqual(resp_get.status_code, 200)
+
+        # Login exacto con email ambiguo no autentica por email si hay >1
+        resp_amb = self.client.post(
+            reverse("users:login"),
+            {"username": "compartido@nrc.no", "password": "Password123!"},
+        )
+        self.assertEqual(resp_amb.status_code, 200)
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # Login por username exacto + intento de open redirect bloqueado
+        resp_ok = self.client.post(
+            reverse("users:login"),
+            {
+                "username": "ADMIN",
+                "password": "Password456!",
+                "next": "https://evil.example.com/steal",
+            },
+        )
+        self.assertRedirects(resp_ok, "/admin/", fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.u2.id)
+
+        self.client.logout()
+
+        # Login por email único sí funciona y respeta next interno
+        resp_email = self.client.post(
+            reverse("users:login"),
+            {
+                "username": "UNICO@nrc.no",
+                "password": "Password789!",
+                "next": "/admin/",
+            },
+        )
+        self.assertRedirects(resp_email, "/admin/", fetch_redirect_response=False)
+        self.assertEqual(int(self.client.session["_auth_user_id"]), self.u_unico.id)
+
+    @override_settings(AZURE_MOCK_LOGIN=False)
+    def test_microsoft_mock_bloqueado_si_deshabilitado(self):
+        resp = self.client.get(reverse("users:microsoft_mock"))
+        self.assertEqual(resp.status_code, 403)
+
+    @override_settings(
+        AZURE_MOCK_LOGIN=True,
+        AZURE_CLIENT_ID="",
+        AZURE_CLIENT_SECRET="",
+        AZURE_TENANT_ID="",
+    )
+    def test_microsoft_mock_login_flujo_completo(self):
+        resp_ini = self.client.get(reverse("users:microsoft_login"))
+        self.assertRedirects(resp_ini, reverse("users:microsoft_mock"))
+
+        resp_post = self.client.post(
+            reverse("users:microsoft_mock"), {"profile_key": "empleado"}
+        )
+        self.assertRedirects(resp_post, "/admin/", fetch_redirect_response=False)
+        self.assertTrue(
+            CustomUser.objects.filter(azure_oid="mock-oid-empleado-001").exists()
+        )
+
+    @override_settings(
+        AZURE_CLIENT_ID="cid",
+        AZURE_CLIENT_SECRET="sec",
+        AZURE_TENANT_ID="ten",
+    )
+    @patch("users.views.obtener_perfil_graph")
+    @patch("users.views.intercambiar_codigo_por_token")
+    def test_microsoft_callback_valida_state_y_autentica(self, mock_token, mock_graph):
+        # State inválido redirige a login sin autenticar
+        resp_bad = self.client.get(
+            reverse("users:microsoft_callback"),
+            {"state": "invalido", "code": "abc"},
+        )
+        self.assertRedirects(resp_bad, reverse("users:login"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+        # State válido en sesión
+        session = self.client.session
+        session["ms_auth_state"] = "estado-seguro"
+        session["ms_auth_next"] = "/admin/"
+        session.save()
+
+        mock_token.return_value = {"access_token": "tok-1"}
+        mock_graph.return_value = {
+            "id": "oid-callback-1",
+            "displayName": "Sofia Ruiz",
+            "mail": "sofia@nrc.no",
+            "userPrincipalName": "sofia@nrc.no",
+        }
+        resp_ok = self.client.get(
+            reverse("users:microsoft_callback"),
+            {"state": "estado-seguro", "code": "code-ok"},
+        )
+        self.assertRedirects(resp_ok, "/admin/", fetch_redirect_response=False)
+        self.assertTrue(CustomUser.objects.filter(azure_oid="oid-callback-1").exists())
