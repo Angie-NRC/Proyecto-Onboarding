@@ -10,184 +10,179 @@
     <div class="flex flex-col gap-1.5">
       <div class="flex items-center gap-2 text-on-surface-variant text-xs font-bold uppercase tracking-wider">
         <span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
-        <span>Catálogo Formativo NRC • Despliegue 2024</span>
+        <span>Catálogo Formativo NRC</span>
       </div>
       <h1 class="font-headline font-bold text-3xl md:text-4xl text-on-surface tracking-tight">
         Explorar Cursos y Capacitaciones
       </h1>
       <p class="text-sm md:text-base text-secondary max-w-3xl leading-relaxed">
-        Encuentra programas formativos, protocolos humanitarios y certificaciones oficiales para el personal de NRC en misiones globales y oficinas nacionales.
+        Encuentra tus rutas de inducción obligatorias y cursos optativos para fortalecer tus habilidades en la organización.
       </p>
     </div>
 
-    <!-- Barra de Búsqueda y Filtros Rápidos -->
+    <!-- Barra de Búsqueda y Filtros -->
     <div class="bg-white p-6 rounded-2xl shadow-sm border border-surface-variant flex flex-col gap-4">
-      <form method="GET" action="{% url 'catalogo' %}" class="flex flex-col sm:flex-row gap-3">
+      <form method="GET" action="{% url 'catalogo' %}" class="flex flex-col md:flex-row gap-3">
         <div class="relative flex-1">
           <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-secondary text-[22px]">search</span>
           <input
             type="text"
             name="q"
-            value="{{ request.GET.q|default:'' }}"
-            placeholder="Buscar por título, temática, área o palabra clave..."
+            value="{{ filtro_q }}"
+            placeholder="Buscar por título o descripción..."
             class="w-full pl-12 pr-4 py-3 bg-surface-container-low rounded-xl text-xs md:text-sm font-medium text-on-surface focus:bg-white focus:ring-2 focus:ring-primary-container outline-none border border-surface-variant transition-all"
           />
         </div>
+
+        <select name="tipo" class="bg-surface-container-low border border-surface-variant rounded-xl px-4 py-3 text-xs md:text-sm font-medium text-on-surface">
+          <option value="todos" {% if filtro_tipo == 'todos' %}selected{% endif %}>Todos los cursos</option>
+          <option value="obligatorios" {% if filtro_tipo == 'obligatorios' %}selected{% endif %}>Solo obligatorios</option>
+          <option value="optativos" {% if filtro_tipo == 'optativos' %}selected{% endif %}>Solo optativos</option>
+        </select>
+
+        <select name="unidad" class="bg-surface-container-low border border-surface-variant rounded-xl px-4 py-3 text-xs md:text-sm font-medium text-on-surface">
+          <option value="">Todas las unidades</option>
+          {% for u in unidades %}
+            <option value="{{ u.id }}" {% if filtro_unidad == u.id %}selected{% endif %}>{{ u.nombre }}</option>
+          {% endfor %}
+        </select>
+
         <button type="submit" class="px-6 py-3 bg-primary-container text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm cursor-pointer">
           <span class="material-symbols-outlined text-[20px]">manage_search</span>
-          <span>Buscar Cursos</span>
+          <span>Filtrar</span>
         </button>
       </form>
     </div>
   </section>
 
   <!-- Curso Destacado (Hero Course Banner) -->
+  {% if curso_hero %}
   <section class="relative overflow-hidden rounded-2xl bg-white border border-surface-variant shadow-sm">
-    <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[340px]">
+    <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[280px]">
       <div class="lg:col-span-7 p-6 lg:p-8 flex flex-col justify-between z-10">
         <div class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="px-2.5 py-1 bg-error-container text-red-700 text-[11px] font-bold rounded uppercase tracking-wide flex items-center gap-1">
-              <span class="material-symbols-outlined text-[14px]">emergency</span>
-              Requerido para despliegue en terreno
-            </span>
-            <span class="px-2.5 py-1 bg-surface-container-high text-on-surface-variant text-[11px] font-semibold rounded">
-              Seguridad & Protección
-            </span>
+            {% if curso_hero.curso.es_obligatorio %}
+              <span class="px-2.5 py-1 bg-error-container text-red-700 text-[11px] font-bold rounded uppercase tracking-wide flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]">emergency</span>
+                Inducción Obligatoria
+              </span>
+            {% else %}
+              <span class="px-2.5 py-1 bg-primary-fixed text-primary text-[11px] font-bold rounded uppercase tracking-wide">
+                Curso Optativo
+              </span>
+            {% endif %}
+            {% if curso_hero.curso.estado == 'BORRADOR' %}
+              <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded">Borrador</span>
+            {% endif %}
           </div>
 
           <h2 class="font-headline font-bold text-2xl lg:text-3xl text-on-surface leading-tight">
-            Gestión de Seguridad en Entornos Hostiles y Emergencias
+            {{ curso_hero.curso.titulo }}
           </h2>
 
           <p class="text-xs md:text-sm text-secondary line-clamp-3 max-w-xl leading-relaxed">
-            Protocolos integrales de evaluación de riesgos, comunicación crítica en zonas de conflicto armado, navegación de convoyes seguros y actuación ante evacuaciones humanitarias inmediatas de NRC.
+            {{ curso_hero.curso.descripcion }}
           </p>
 
           <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-on-surface-variant">
             <div class="flex items-center gap-1">
               <span class="material-symbols-outlined text-[18px] text-primary">schedule</span>
-              <span class="font-bold text-on-surface">3.5 horas</span>
+              <span class="font-bold text-on-surface">{{ curso_hero.curso.tiempo_estimado_minutos }} min</span>
             </div>
             <div class="flex items-center gap-1">
               <span class="material-symbols-outlined text-[18px] text-primary">auto_stories</span>
-              <span>4 módulos interactivos</span>
-            </div>
-            <div class="flex items-center gap-1">
-              <span class="material-symbols-outlined text-[18px] text-primary">verified</span>
-              <span>Certificación Oficial NRC</span>
+              <span>{{ curso_hero.total_modulos }} módulo(s) · {{ curso_hero.total_lecciones }} lección(es)</span>
             </div>
           </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-3 pt-6">
-          <a href="{% url 'leccion' %}" class="px-6 py-2.5 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm">
-            <span class="material-symbols-outlined text-[18px]">how_to_reg</span>
-            <span>Comenzar Lección</span>
+          <a href="{% url 'courses:curso_detalle' curso_hero.curso.id %}" class="px-6 py-2.5 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm">
+            <span class="material-symbols-outlined text-[18px]">play_circle</span>
+            <span>Ver Contenido del Curso</span>
           </a>
         </div>
       </div>
 
-      <div class="lg:col-span-5 relative min-h-[220px] lg:min-h-full">
-        <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuAPX12YY0Unlh3inOzeDi8Aq2n11IqXl5LrWiYqsOmR_Gn3kRhPQhkSuiq-eQqERGXN4G7bgUGvGvpGqkDRxarIL1Gy9JkQaLA7Z6HssxtbKevj4briSjZNevptU5PmbI2on-IHEyG2FpWAjMZ6laHug5pUTHwJppaTcjTHzIW4WBCz_Kj3zk-Gtuf3rRxLsdTIswyqQVjnP8r7D_ebbn0wJhwMrE5NA5-TiX0QPe0q_cN4pkIpZ4y4');"></div>
+      <div class="lg:col-span-5 relative min-h-[200px] lg:min-h-full bg-surface-container">
+        {% if curso_hero.curso.portada %}
+          <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('{{ curso_hero.curso.portada.url }}');"></div>
+        {% else %}
+          <div class="absolute inset-0 bg-gradient-to-br from-primary/90 to-primary-container"></div>
+        {% endif %}
         <div class="absolute inset-0 bg-gradient-to-t lg:bg-gradient-to-r from-white via-transparent to-transparent opacity-90 lg:opacity-75"></div>
       </div>
     </div>
   </section>
+  {% endif %}
 
   <!-- Cuadrícula de Cursos -->
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-    {% for curso in cursos %}
+    {% for item in cursos_items %}
     <article class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between group">
       <div>
         <div class="relative h-44 w-full bg-surface-container overflow-hidden">
-          {% if curso.imagen %}
-            <img src="{{ curso.imagen.url }}" alt="{{ curso.titulo }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+          {% if item.curso.portada %}
+            <img src="{{ item.curso.portada.url }}" alt="{{ item.curso.titulo }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
           {% else %}
-            <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6s7gR6lFwh4xFNEMcqGATzcDJMkbb1lYhhIzx8w_PSsTB8wixPDgYBQaMCyK-kld7eUJ-63viNBD8xXWV5N96oEoYRY37zyS2kzvYwQbQcMtaX-nkyXyXJahql9Mrz_RcXIz_N12hzPj25_McADTpAkNCqIcOJ8yEboLBCLxQ8NxSXN7b06e8OgZN3xHZ6YrRhQ1RKnkOLntNFWQYIW-xxsTFhBq2IhKft2vYIDvJWqoeYN0pi3-X" alt="{{ curso.titulo }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+            <div class="w-full h-full bg-gradient-to-br from-primary/80 to-primary-container flex items-center justify-center text-white">
+              <span class="material-symbols-outlined text-[48px]">school</span>
+            </div>
           {% endif %}
-          <div class="absolute top-3 left-3">
-            <span class="bg-white/90 text-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">
-              {{ curso.categoria|default:"Operaciones en Terreno" }}
+          <div class="absolute top-3 left-3 flex gap-1.5">
+            <span class="bg-white/95 text-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">
+              {% if item.curso.es_obligatorio %}Obligatorio{% else %}Optativo{% endif %}
             </span>
+            {% if item.curso.estado == 'BORRADOR' %}
+              <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">Borrador</span>
+            {% endif %}
           </div>
         </div>
 
         <div class="p-5 flex flex-col gap-2">
           <h3 class="font-headline font-bold text-base text-on-surface line-clamp-2">
-            {{ curso.titulo }}
+            {{ item.curso.titulo }}
           </h3>
           <p class="text-xs text-secondary line-clamp-2">
-            {{ curso.descripcion }}
+            {{ item.curso.descripcion }}
+          </p>
+          <p class="text-[11px] text-on-surface-variant mt-1">
+            {{ item.total_modulos }} módulo(s) · {{ item.total_lecciones }} lección(es)
           </p>
         </div>
       </div>
 
-      <div class="p-5 pt-0">
-        <a href="{% url 'leccion' %}" class="w-full py-2 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary transition-colors">
-          <span>Ver Lección</span>
-          <span class="material-symbols-outlined text-[16px]">play_circle</span>
-        </a>
-      </div>
-    </article>
-    {% empty %}
-      <!-- Cursos de demostración estáticos si la base de datos está vacía -->
-      <article class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between group">
-        <div>
-          <div class="relative h-44 w-full bg-surface-container overflow-hidden">
-            <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuA6s7gR6lFwh4xFNEMcqGATzcDJMkbb1lYhhIzx8w_PSsTB8wixPDgYBQaMCyK-kld7eUJ-63viNBD8xXWV5N96oEoYRY37zyS2kzvYwQbQcMtaX-nkyXyXJahql9Mrz_RcXIz_N12hzPj25_McADTpAkNCqIcOJ8yEboLBCLxQ8NxSXN7b06e8OgZN3xHZ6YrRhQ1RKnkOLntNFWQYIW-xxsTFhBq2IhKft2vYIDvJWqoeYN0pi3-X" alt="Cadena de Suministros" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-            <div class="absolute top-3 left-3"><span class="bg-white/90 text-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">Logística & Flotas</span></div>
+      <div class="p-5 pt-0 flex flex-col gap-2">
+        {% if item.asignacion %}
+          <div class="flex justify-between text-[11px] text-on-surface-variant">
+            <span>Estado: <strong>{{ item.asignacion.get_estado_display }}</strong></span>
+            <span>{{ item.progreso.porcentaje_lecciones }}%</span>
           </div>
-          <div class="p-5 flex flex-col gap-2">
-            <h3 class="font-headline font-bold text-base text-on-surface line-clamp-2">Cadena de Suministros y Distribución Humanitaria</h3>
-            <p class="text-xs text-secondary line-clamp-2">Gestión de inventarios en contingencias rápidas y aduanas transfronterizas.</p>
-          </div>
-        </div>
-        <div class="p-5 pt-0">
-          <a href="{% url 'leccion' %}" class="w-full py-2 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary transition-colors">
+          <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="w-full py-2 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary transition-colors">
             <span>Continuar Curso</span>
             <span class="material-symbols-outlined text-[16px]">play_circle</span>
           </a>
-        </div>
-      </article>
-
-      <article class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between group">
-        <div>
-          <div class="relative h-44 w-full bg-surface-container overflow-hidden">
-            <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuBWuvCO53_UaUuj5K6sRM5468Fi4f7nLZCJuwHdTsg58UQKQRtk_rlxe9d1B5UWvROr7YRn-n6vMtBDmFuaDAadzaksAuIDWmWwseO-z0x02YCeN4XLqD0PEeThP_UUVpOxMqHm-ABOr0L424spiurEKnlVfoyMibLnygoeftb0wwsYM7Fte0xzWkytYsUWh3tpk6Rj5LReL1Y_0TIg6Mjq3JEt9oyUhD85k26VfC1afXDC_z7iK8Kj" alt="Código de Conducta" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-            <div class="absolute top-3 left-3"><span class="bg-white/90 text-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">Ética & Protección</span></div>
-          </div>
-          <div class="p-5 flex flex-col gap-2">
-            <h3 class="font-headline font-bold text-base text-on-surface line-clamp-2">Código de Conducta y Salvaguarda Institucional (PSEA)</h3>
-            <p class="text-xs text-secondary line-clamp-2">Principios rectores contra el acoso y abuso de poder en operaciones humanitarias.</p>
-          </div>
-        </div>
-        <div class="p-5 pt-0">
-          <a href="{% url 'leccion' %}" class="w-full py-2 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary transition-colors">
-            <span>Inscribirme</span>
-            <span class="material-symbols-outlined text-[16px]">add_circle_outline</span>
+        {% elif not item.curso.es_obligatorio and item.curso.estado == 'PUBLICADO' %}
+          <form method="post" action="{% url 'courses:inscribir_curso' item.curso.id %}">
+            {% csrf_token %}
+            <button type="submit" class="w-full py-2 bg-primary text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary-container transition-colors">
+              <span>Inscribirme</span>
+              <span class="material-symbols-outlined text-[16px]">add_circle_outline</span>
+            </button>
+          </form>
+        {% else %}
+          <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="w-full py-2 border border-surface-variant text-on-surface text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors">
+            <span>Ver Detalle</span>
+            <span class="material-symbols-outlined text-[16px]">visibility</span>
           </a>
-        </div>
-      </article>
-
-      <article class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between group">
-        <div>
-          <div class="relative h-44 w-full bg-surface-container overflow-hidden">
-            <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCdbIsglUDr10yDb6EeQpAEH_dAcVoutppQhUvL8gpHLk780hc2Z2xBQiT2EDx_BkiSoU4NBzqmbE8m77w0q9-L2r7WOE7Krycxwx_pBudreW7Gcxi_j-SAREBWc72eM14S-mA46p1iZ-yrcqBRVj2OcobrL7_p_yRrTsjIU58JVJ_EBhSl63whb8WlslRyk26DXDlA3yYfn4I5T43YkDBfMntLhUdmDzG0SRAIAgXAKwy_UysoVNJh" alt="CCCM" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-            <div class="absolute top-3 left-3"><span class="bg-white/90 text-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">Operaciones en Terreno</span></div>
-          </div>
-          <div class="p-5 flex flex-col gap-2">
-            <h3 class="font-headline font-bold text-base text-on-surface line-clamp-2">Gestión de Información y Censos de Desplazados (CCCM)</h3>
-            <p class="text-xs text-secondary line-clamp-2">Metodologías de coordinación en campamentos de acogida temporal.</p>
-          </div>
-        </div>
-        <div class="p-5 pt-0">
-          <a href="{% url 'leccion' %}" class="w-full py-2 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary transition-colors">
-            <span>Inscribirme</span>
-            <span class="material-symbols-outlined text-[16px]">add_circle_outline</span>
-          </a>
-        </div>
-      </article>
+        {% endif %}
+      </div>
+    </article>
+    {% empty %}
+      <div class="col-span-full bg-white rounded-2xl border border-surface-variant p-10 text-center">
+        <p class="text-sm text-on-surface-variant">No se encontraron cursos con los filtros aplicados.</p>
+      </div>
     {% endfor %}
   </div>
 </div>

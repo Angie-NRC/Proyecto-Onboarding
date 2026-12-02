@@ -1,0 +1,12 @@
+from django.urls import path
+
+from . import views
+
+urlpatterns = [
+    path("", views.dashboard_view, name="dashboard"),
+    path("dashboard/", views.dashboard_view, name="dashboard_alt"),
+    path("mi-progreso/", views.mi_progreso_view, name="mi_progreso"),
+    path("panel/reportes/", views.reportes_admin_view, name="reportes_admin"),
+    path("panel/contenido/", views.subir_recurso_view, name="subir_recurso"),
+    path("panel/usuarios/", views.gestion_usuarios_view, name="gestion_usuarios"),
+]

@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ curso.titulo }} - NRC Training Portal{% endblock %}
+{% block header_title %}{{ curso.titulo }}{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto w-full flex flex-col gap-8 pb-16">
+  <!-- Migas de pan -->
+  <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+    <a href="{% url 'catalogo' %}" class="hover:text-primary font-semibold">Catálogo</a>
+    <span>/</span>
+    <span class="text-on-surface font-semibold">{{ curso.titulo }}</span>
+  </div>
+
+  <!-- Cabecera del Curso -->
+  <section class="bg-white rounded-2xl border border-surface-variant p-6 md:p-8 shadow-xs flex flex-col gap-5">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="px-2.5 py-1 rounded text-[11px] font-bold {% if curso.es_obligatorio %}bg-error-container text-red-700{% else %}bg-primary-fixed text-primary{% endif %}">
+        {% if curso.es_obligatorio %}Inducción Obligatoria{% else %}Curso Optativo{% endif %}
+      </span>
+      {% if curso.estado != 'PUBLICADO' %}
+        <span class="px-2.5 py-1 rounded text-[11px] font-bold bg-amber-100 text-amber-800">{{ curso.get_estado_display }}</span>
+      {% endif %}
+      {% if asignacion %}
+        <span class="px-2.5 py-1 rounded text-[11px] font-bold bg-blue-100 text-blue-800">
+          Estado: {{ asignacion.get_estado_display }}
+        </span>
+      {% endif %}
+    </div>
+
+    <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+      <div class="space-y-2 max-w-2xl">
+        <h1 class="font-headline font-bold text-2xl md:text-3xl text-on-surface">{{ curso.titulo }}</h1>
+        <p class="text-sm text-secondary leading-relaxed">{{ curso.descripcion }}</p>
+      </div>
+
+      {% if not asignacion and not curso.es_obligatorio and curso.estado == 'PUBLICADO' %}
+        <form method="post" action="{% url 'courses:inscribir_curso' curso.id %}">
+          {% csrf_token %}
+          <button type="submit" class="px-5 py-2.5 bg-primary-container text-white text-xs font-bold rounded-xl hover:bg-primary transition-colors shrink-0">
+            Inscribirme al Curso
+          </button>
+        </form>
+      {% endif %}
+    </div>
+
+    <!-- Barra de progreso global -->
+    <div class="pt-2 border-t border-surface-variant">
+      <div class="flex justify-between text-xs mb-1.5">
+        <span class="text-on-surface-variant font-medium">
+          Avance del curso: {{ progreso_curso.lecciones_completadas }}/{{ progreso_curso.lecciones_totales }} lecciones · {{ progreso_curso.examenes_aprobados }}/{{ progreso_curso.examenes_requeridos }} evaluaciones aprobadas
+        </span>
+        <span class="font-bold text-primary">{{ progreso_curso.porcentaje_lecciones }}%</span>
+      </div>
+      <div class="w-full h-2.5 bg-surface-variant rounded-full overflow-hidden">
+        <div class="h-full bg-primary-container rounded-full" style="width: {{ progreso_curso.porcentaje_lecciones }}%;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Acordeón de Módulos -->
+  <section class="flex flex-col gap-4">
+    <h2 class="font-headline font-bold text-xl text-on-surface">Contenido del Curso</h2>
+
+    {% for item in modulos_detalle %}
+      <details class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden group" {% if item.progreso.desbloqueado %}open{% endif %}>
+        <summary class="p-5 cursor-pointer flex items-center justify-between gap-4 hover:bg-surface-container-low transition-colors list-none">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {% if item.progreso.desbloqueado %}bg-primary-fixed text-primary{% else %}bg-surface-container text-secondary{% endif %}">
+              <span class="material-symbols-outlined text-[20px]">
+                {% if item.progreso.desbloqueado %}folder_open{% else %}lock{% endif %}
+              </span>
+            </div>
+            <div class="min-w-0">
+              <h3 class="font-headline font-bold text-base text-on-surface truncate">{{ item.modulo.titulo }}</h3>
+              <p class="text-xs text-secondary">
+                {{ item.progreso.lecciones_completadas }}/{{ item.progreso.lecciones_totales }} lecciones ({{ item.progreso.porcentaje }}%)
+                {% if not item.progreso.desbloqueado %}
+                  · <span class="text-red-700 font-semibold">Bloqueado (requiere aprobar módulo anterior)</span>
+                {% endif %}
+              </p>
+            </div>
+          </div>
+
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 {% if item.progreso.modulo_completado %}bg-green-100 text-green-800{% elif item.progreso.desbloqueado %}bg-surface-container text-on-surface-variant{% else %}bg-red-50 text-red-700{% endif %}">
+            {% if item.progreso.modulo_completado %}Completado{% elif item.progreso.desbloqueado %}Disponible{% else %}Bloqueado{% endif %}
+          </span>
+        </summary>
+
+        <div class="border-t border-surface-variant divide-y divide-surface-variant">
+          {% for lec_item in item.lecciones %}
+            <div class="px-5 py-3.5 flex items-center justify-between gap-4 {% if not item.progreso.desbloqueado %}opacity-60{% endif %}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="material-symbols-outlined text-[20px] {% if lec_item.completado %}text-green-600{% else %}text-primary{% endif %}">
+                  {% if lec_item.completado %}check_circle{% elif lec_item.leccion.tipo == 'VIDEO' %}play_circle{% elif lec_item.leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
+                </span>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-on-surface truncate">{{ lec_item.leccion.titulo }}</p>
+                  <p class="text-[11px] text-secondary">{{ lec_item.leccion.get_tipo_display }} · {{ lec_item.leccion.duracion_minutos }} min</p>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {% if lec_item.completado %}bg-green-100 text-green-800{% else %}bg-surface-container text-on-surface-variant{% endif %}">
+                {% if lec_item.completado %}Completada{% elif item.progreso.desbloqueado %}Disponible (Visor en Día 18){% else %}Bloqueada{% endif %}
+              </span>
+            </div>
+          {% empty %}
+            <div class="px-5 py-4 text-xs text-secondary">Este módulo aún no tiene lecciones cargadas.</div>
+          {% endfor %}
+
+          {% for ex_item in item.examenes %}
+            <div class="px-5 py-3.5 bg-surface-container-low flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-[20px] text-primary">quiz</span>
+                <div>
+                  <p class="text-sm font-bold text-on-surface">{{ ex_item.examen.titulo }}</p>
+                  <p class="text-[11px] text-secondary">
+                    Nota mínima: {{ ex_item.examen.puntaje_minimo_aprobacion }}% · Intentos restantes: {{ ex_item.estado.intentos_restantes }}
+                    {% if ex_item.estado.mejor_puntaje %} · Mejor nota: {{ ex_item.estado.mejor_puntaje }}%{% endif %}
+                  </p>
+                </div>
+              </div>
+              <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {% if ex_item.estado.ya_aprobado %}bg-green-100 text-green-800{% elif item.progreso.desbloqueado %}bg-primary-fixed text-primary{% else %}bg-red-50 text-red-700{% endif %}">
+                {% if ex_item.estado.ya_aprobado %}Aprobado{% elif item.progreso.desbloqueado %}Evaluación (Día 19){% else %}Bloqueado{% endif %}
+              </span>
+            </div>
+          {% endfor %}
+        </div>
+      </details>
+    {% empty %}
+      <div class="bg-white rounded-2xl border border-surface-variant p-8 text-center text-sm text-secondary">
+        Este curso aún no tiene módulos configurados.
+      </div>
+    {% endfor %}
+  </section>
+
+  {% if examenes_globales %}
+  <section class="flex flex-col gap-3">
+    <h2 class="font-headline font-bold text-xl text-on-surface">Evaluación Final del Curso</h2>
+    {% for ex_item in examenes_globales %}
+      <div class="bg-white rounded-xl border border-surface-variant p-5 flex items-center justify-between gap-4 shadow-xs">
+        <div class="flex items-center gap-3">
+          <span class="material-symbols-outlined text-[24px] text-primary">workspace_premium</span>
+          <div>
+            <p class="font-headline font-bold text-base text-on-surface">{{ ex_item.examen.titulo }}</p>
+            <p class="text-xs text-secondary">
+              Nota mínima: {{ ex_item.examen.puntaje_minimo_aprobacion }}% · Intentos restantes: {{ ex_item.estado.intentos_restantes }}
+            </p>
+          </div>
+        </div>
+        <span class="text-xs font-bold px-3 py-1.5 rounded-lg {% if ex_item.estado.ya_aprobado %}bg-green-100 text-green-800{% else %}bg-primary-fixed text-primary{% endif %}">
+          {% if ex_item.estado.ya_aprobado %}Aprobado ({{ ex_item.estado.mejor_puntaje }}%){% else %}Pendiente (Día 19){% endif %}
+        </span>
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

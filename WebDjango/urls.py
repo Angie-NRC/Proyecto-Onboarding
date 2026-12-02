@@ -2,12 +2,18 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import RedirectView
+
+from courses import views as course_views
+from users import views as user_views
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("auth/", include("users.urls")),
-    path("", RedirectView.as_view(url="/admin/", permanent=False), name="home_redirect"),
+    path("login/", user_views.login_view, name="login"),
+    path("logout/", user_views.logout_view, name="logout"),
+    path("catalogo/", course_views.catalogo_view, name="catalogo"),
+    path("cursos/", include("courses.urls")),
+    path("", include("dashboard.urls")),
 ]
 
 if settings.DEBUG:

@@ -140,7 +140,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Autenticación y Microsoft Entra ID (SSO / Graph API)
 LOGIN_URL = "users:login"
-LOGIN_REDIRECT_URL = "/admin/"
+LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "users:login"
 
 AZURE_CLIENT_ID = os.getenv("AZURE_CLIENT_ID", "").strip()

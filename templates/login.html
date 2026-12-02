@@ -116,9 +116,20 @@
             <p class="text-xs text-on-surface-variant mt-1">Ingresa con tu correo institucional @nrc.no o credencial autorizada</p>
           </div>
 
+          {% if messages %}
+            <div class="flex flex-col gap-2">
+              {% for message in messages %}
+                <div class="text-xs px-3.5 py-2.5 rounded-xl border {% if message.tags == 'error' %}bg-red-50 text-red-700 border-red-200{% else %}bg-blue-50 text-blue-700 border-blue-200{% endif %}">
+                  {{ message }}
+                </div>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          {% if microsoft_disponible %}
           <!-- Botón SSO Azure AD -->
           <a
-            href="{% url 'dashboard' %}"
+            href="{% url 'users:microsoft_login' %}{% if next %}?next={{ next|urlencode }}{% endif %}"
             class="w-full py-3 px-4 border border-surface-variant rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container-high transition-colors flex items-center justify-center gap-3 shadow-xs"
           >
             <svg class="w-4 h-4" viewBox="0 0 23 23">
@@ -127,7 +138,10 @@
               <path fill="#05a6f0" d="M1 12h10v10H1z"/>
               <path fill="#ffba08" d="M12 12h10v10H12z"/>
             </svg>
-            Ingresar con Microsoft 365 / Azure AD
+            <span>Ingresar con Microsoft 365 / Azure AD</span>
+            {% if es_modo_mock %}
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">Mock</span>
+            {% endif %}
           </a>
 
           <div class="flex items-center gap-3">
@@ -135,19 +149,23 @@
             <span class="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant/70">o credenciales locales</span>
             <div class="flex-1 h-px bg-surface-variant"></div>
           </div>
+          {% endif %}
 
           <!-- Formulario Estándar -->
           <form method="POST" action="{% url 'login' %}" class="flex flex-col gap-4">
             {% csrf_token %}
+            {% if next %}
+              <input type="hidden" name="next" value="{{ next }}">
+            {% endif %}
             <div>
               <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
-                Correo Electrónico
+                Usuario o Correo Electrónico
               </label>
               <input
-                type="email"
+                type="text"
                 name="username"
                 required
-                placeholder="tu.nombre@nrc.no"
+                placeholder="usuario o tu.nombre@nrc.no"
                 class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
               />
             </div>
@@ -186,9 +204,9 @@
 
           <!-- Footer card -->
           <div class="text-center pt-2 border-t border-surface-variant text-xs text-on-surface-variant">
-            ¿Nuevo colaborador de misión?
-            <a href="{% url 'usuarios_admin' %}" class="text-primary font-bold hover:underline ml-1">
-              Solicitar alta de cuenta
+            ¿Quieres explorar la oferta formativa?
+            <a href="{% url 'catalogo' %}" class="text-primary font-bold hover:underline ml-1">
+              Ir al Catálogo
             </a>
           </div>
         </div>

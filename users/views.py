@@ -73,7 +73,7 @@ def login_view(request):
 
     return render(
         request,
-        "users/login.html",
+        "login.html",
         {
             "next": request.GET.get("next", ""),
             "microsoft_disponible": esta_configurado_microsoft()

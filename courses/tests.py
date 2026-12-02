@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.urls import reverse
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from courses.services.asignaciones import (
@@ -396,3 +397,97 @@ class ProgresoYDesbloqueoTests(TestCase):
 
         self.asignacion.refresh_from_db()
         self.assertEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)
+
+
+class CoursesViewsTests(TestCase):
+    def setUp(self):
+        self.unidad_ict = Unidad.objects.create(nombre="ICT")
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_cat", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_cat", password="Password123!", rol=CustomUser.Rol.INSTRUCTOR
+        )
+
+        self.curso_obl = Curso.objects.create(
+            titulo="Inducción General",
+            descripcion="Bienvenida",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.curso_obl.unidades_objetivo.add(self.unidad_ict)
+
+        self.curso_opt = Curso.objects.create(
+            titulo="Excel Corporativo",
+            descripcion="Tablas dinámicas",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=False,
+        )
+        self.curso_borr = Curso.objects.create(
+            titulo="Curso Oculto",
+            estado=Curso.Estado.BORRADOR,
+        )
+
+        self.m1 = Modulo.objects.create(curso=self.curso_obl, titulo="Módulo 1", orden=1)
+        self.m2 = Modulo.objects.create(curso=self.curso_obl, titulo="Módulo 2", orden=2)
+        Leccion.objects.create(
+            modulo=self.m1,
+            titulo="Lección Intro",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Hola",
+            orden=1,
+        )
+        ex = Examen.objects.create(modulo=self.m1, titulo="Quiz M1")
+        Pregunta.objects.create(examen=ex, texto="¿Ok?", orden=1)
+
+    def test_catalogo_filtros_e_inscripcion_optativa(self):
+        self.client.force_login(self.empleado)
+
+        resp_all = self.client.get(reverse("catalogo"))
+        self.assertEqual(resp_all.status_code, 200)
+        self.assertContains(resp_all, "Inducción General")
+        self.assertContains(resp_all, "Excel Corporativo")
+        self.assertNotContains(resp_all, "Curso Oculto")
+
+        resp_opt = self.client.get(reverse("catalogo"), {"tipo": "optativos", "q": "Excel"})
+        self.assertContains(resp_opt, "Excel Corporativo")
+        self.assertNotContains(resp_opt, "Inducción General")
+
+        resp_unidad = self.client.get(reverse("catalogo"), {"unidad": self.unidad_ict.id})
+        self.assertContains(resp_unidad, "Inducción General")
+        self.assertNotContains(resp_unidad, "Excel Corporativo")
+
+        resp_inscr = self.client.post(
+            reverse("courses:inscribir_curso", args=[self.curso_opt.id])
+        )
+        self.assertRedirects(
+            resp_inscr, reverse("courses:curso_detalle", args=[self.curso_opt.id])
+        )
+        self.assertTrue(
+            AsignacionCurso.objects.filter(
+                usuario=self.empleado, curso=self.curso_opt
+            ).exists()
+        )
+
+    def test_curso_detalle_candados_y_permisos_borrador(self):
+        self.client.force_login(self.empleado)
+
+        resp_borr = self.client.get(
+            reverse("courses:curso_detalle", args=[self.curso_borr.id])
+        )
+        self.assertEqual(resp_borr.status_code, 403)
+
+        resp_det = self.client.get(
+            reverse("courses:curso_detalle", args=[self.curso_obl.id])
+        )
+        self.assertEqual(resp_det.status_code, 200)
+        self.assertContains(resp_det, "Módulo 1")
+        self.assertContains(resp_det, "Módulo 2")
+        self.assertContains(resp_det, "Bloqueado")
+
+        # Instructor sí ve curso en borrador
+        self.client.force_login(self.instructor)
+        resp_inst = self.client.get(
+            reverse("courses:curso_detalle", args=[self.curso_borr.id])
+        )
+        self.assertEqual(resp_inst.status_code, 200)

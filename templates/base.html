@@ -61,10 +61,10 @@
       </div>
       <div class="flex flex-col">
         <span class="font-headline font-bold text-lg leading-tight text-primary">
-          {% if request.user.is_staff %}NRC Training{% else %}NRC Portal{% endif %}
+          {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}NRC Training{% else %}NRC Portal{% endif %}
         </span>
         <span class="text-xs text-on-surface-variant font-medium">
-          {% if request.user.is_staff %}Global Admin{% else %}Onboarding{% endif %}
+          {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}Administración{% else %}Inducción{% endif %}
         </span>
       </div>
     </div>
@@ -73,36 +73,42 @@
     <nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
       <a href="{% url 'dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'dashboard' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
         <span class="material-symbols-outlined text-[22px]">dashboard</span>
-        <span>Dashboard</span>
+        <span>Inicio</span>
       </a>
-
-      {% if request.user.is_staff %}
-      <a href="{% url 'reportes_admin' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'reportes_admin' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined text-[22px]">analytics</span>
-        <span>Analytics</span>
-      </a>
-      {% endif %}
 
       <a href="{% url 'mi_progreso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'mi_progreso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined text-[22px]">{% if request.user.is_staff %}group{% else %}school{% endif %}</span>
-        <span>{% if request.user.is_staff %}Staff Progress{% else %}My Learning{% endif %}</span>
-      </a>
-
-      <a href="{% url 'catalogo' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'catalogo' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
         <span class="material-symbols-outlined text-[22px]">school</span>
-        <span>Courses</span>
+        <span>Mi Progreso</span>
       </a>
 
-      <a href="{% url 'subir_recurso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'subir_recurso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined text-[22px]">folder_open</span>
-        <span>Resources</span>
+      <a href="{% url 'catalogo' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'catalogo' or request.resolver_match.url_name == 'curso_detalle' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">menu_book</span>
+        <span>Catálogo de Cursos</span>
       </a>
 
-      {% if request.user.is_staff %}
-      <a href="{% url 'gestion_usuarios' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'gestion_usuarios' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
-        <span class="material-symbols-outlined text-[22px]">groups</span>
-        <span>Manage Users</span>
-      </a>
+      {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}
+      <div class="pt-3 mt-2 border-t border-surface-variant">
+        <p class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant/70">Gestión</p>
+        <a href="{% url 'reportes_admin' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'reportes_admin' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+          <span class="material-symbols-outlined text-[22px]">analytics</span>
+          <span>Reportes</span>
+        </a>
+
+        <a href="{% url 'subir_recurso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'subir_recurso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+          <span class="material-symbols-outlined text-[22px]">folder_open</span>
+          <span>Gestión de Cursos</span>
+        </a>
+
+        <a href="{% url 'gestion_usuarios' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'gestion_usuarios' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+          <span class="material-symbols-outlined text-[22px]">groups</span>
+          <span>Usuarios</span>
+        </a>
+
+        <a href="/admin/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant text-on-surface-variant">
+          <span class="material-symbols-outlined text-[22px]">admin_panel_settings</span>
+          <span>Django Admin</span>
+        </a>
+      </div>
       {% endif %}
     </nav>
 
@@ -139,6 +145,15 @@
 
     <!-- Contenido Inyectado -->
     <main class="flex-1 overflow-y-auto p-6 md:p-8 bg-surface">
+      {% if messages %}
+        <div class="max-w-[1200px] mx-auto mb-6 flex flex-col gap-2">
+          {% for message in messages %}
+            <div class="text-sm px-4 py-3 rounded-xl border {% if message.tags == 'error' %}bg-red-50 text-red-700 border-red-200{% elif message.tags == 'success' %}bg-green-50 text-green-800 border-green-200{% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
+              {{ message }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
       {% block content %}{% endblock %}
     </main>
   </div>
