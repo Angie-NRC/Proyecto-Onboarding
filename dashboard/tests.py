@@ -6,16 +6,25 @@ from django.utils import timezone
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from quizzes.models import Examen, IntentoExamen, Pregunta
-from users.models import CustomUser
+from users.models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
 
 
 class DashboardViewsTests(TestCase):
     def setUp(self):
+        self.pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.unidad = Unidad.objects.create(nombre="ICT")
         self.empleado = CustomUser.objects.create_user(
             username="colab_dash",
             first_name="Camila",
             password="Password123!",
             rol=CustomUser.Rol.EMPLEADO,
+            unidad=self.unidad,
+            pais=self.pais,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_dash",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
         )
         self.admin = CustomUser.objects.create_user(
             username="admin_dash",
@@ -53,7 +62,6 @@ class DashboardViewsTests(TestCase):
         self.assertContains(resp_dash, "Inducción Seguridad")
         self.assertContains(resp_dash, "Examen Seg")
 
-        # Marcar progreso y aprobar intento -> aparece en Mi Progreso
         ProgresoLeccion.objects.create(
             usuario=self.empleado, leccion=self.leccion, completado=True
         )
@@ -75,7 +83,7 @@ class DashboardViewsTests(TestCase):
         self.assertContains(resp_prog, "100%")
         self.assertContains(resp_prog, "Examen Seg")
 
-    def test_alerta_vencido_y_permisos_admin_en_dashboard(self):
+    def test_reportes_admin_permisos_kpis_y_export_csv(self):
         self.client.force_login(self.empleado)
         asign = AsignacionCurso.objects.create(
             usuario=self.empleado,
@@ -87,11 +95,98 @@ class DashboardViewsTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Vencido")
 
-        # Empleado no puede entrar a stubs de administración
+        # Empleado bloqueado en reportes y usuarios
         self.assertEqual(self.client.get(reverse("reportes_admin")).status_code, 403)
         self.assertEqual(self.client.get(reverse("gestion_usuarios")).status_code, 403)
 
-        # Admin sí puede entrar (redirige a /admin/ por ahora)
+        # Admin ve reportes con KPIs reales y exporta CSV
         self.client.force_login(self.admin)
-        resp_admin = self.client.get(reverse("reportes_admin"))
-        self.assertRedirects(resp_admin, "/admin/", fetch_redirect_response=False)
+        resp_rep = self.client.get(reverse("reportes_admin"))
+        self.assertEqual(resp_rep.status_code, 200)
+        self.assertContains(resp_rep, "Inducción Seguridad")
+        self.assertContains(resp_rep, "ICT")
+
+        resp_csv = self.client.get(reverse("reportes_admin"), {"export": "csv"})
+        self.assertEqual(resp_csv.status_code, 200)
+        self.assertIn("text/csv", resp_csv["Content-Type"])
+        self.assertIn("colab_dash", resp_csv.content.decode("utf-8"))
+
+    def test_gestion_usuarios_y_equivalencias_azure(self):
+        self.client.force_login(self.instructor)
+        self.assertEqual(self.client.get(reverse("gestion_usuarios")).status_code, 403)
+
+        self.client.force_login(self.admin)
+        resp_get = self.client.get(reverse("gestion_usuarios"))
+        self.assertEqual(resp_get.status_code, 200)
+
+        # Crear usuario asigna curso obligatorio publicado automáticamente
+        resp_create = self.client.post(
+            reverse("gestion_usuarios"),
+            {
+                "action": "crear_usuario",
+                "username": "nuevo.colab",
+                "first_name": "Mateo",
+                "last_name": "Rivas",
+                "email": "mateo@nrc.no",
+                "cargo": "Logístico",
+                "rol": CustomUser.Rol.EMPLEADO,
+                "unidad": self.unidad.id,
+                "pais": self.pais.id,
+            },
+        )
+        self.assertRedirects(resp_create, reverse("gestion_usuarios"))
+        nuevo = CustomUser.objects.get(username="nuevo.colab")
+        self.assertTrue(
+            AsignacionCurso.objects.filter(
+                usuario=nuevo, curso=self.curso_obl
+            ).exists()
+        )
+
+        # Actualizar usuario
+        self.client.post(
+            reverse("gestion_usuarios"),
+            {
+                "action": "actualizar_usuario",
+                "usuario_id": nuevo.id,
+                "rol": CustomUser.Rol.INSTRUCTOR,
+                "cargo": "Líder Logístico",
+                "unidad": self.unidad.id,
+                "pais": self.pais.id,
+                "is_active": "on",
+            },
+        )
+        nuevo.refresh_from_db()
+        self.assertEqual(nuevo.rol, CustomUser.Rol.INSTRUCTOR)
+        self.assertEqual(nuevo.cargo, "Líder Logístico")
+
+        # Crear y eliminar equivalencias Azure
+        self.client.post(
+            reverse("gestion_usuarios"),
+            {
+                "action": "crear_mapeo_unidad",
+                "texto_azure": "Sistemas TI",
+                "unidad": self.unidad.id,
+            },
+        )
+        mapeo_u = MapeoUnidadAzure.objects.get(texto_azure="Sistemas TI")
+
+        self.client.post(
+            reverse("gestion_usuarios"),
+            {
+                "action": "crear_mapeo_pais",
+                "texto_azure": "Bogota HQ",
+                "pais": self.pais.id,
+            },
+        )
+        mapeo_p = MapeoPaisAzure.objects.get(texto_azure="Bogota HQ")
+
+        self.client.post(
+            reverse("gestion_usuarios"),
+            {"action": "eliminar_mapeo_unidad", "mapeo_id": mapeo_u.id},
+        )
+        self.client.post(
+            reverse("gestion_usuarios"),
+            {"action": "eliminar_mapeo_pais", "mapeo_id": mapeo_p.id},
+        )
+        self.assertFalse(MapeoUnidadAzure.objects.filter(id=mapeo_u.id).exists())
+        self.assertFalse(MapeoPaisAzure.objects.filter(id=mapeo_p.id).exists())

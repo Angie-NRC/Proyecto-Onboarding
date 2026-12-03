@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
@@ -292,3 +293,118 @@ class MotorEvaluacionTests(TestCase):
 
         with self.assertRaises(IntentosAgotadosError):
             iniciar_intento(self.usuario, self.examen_m1, ahora=t0 + timedelta(minutes=25))
+
+
+class QuizzesViewsTests(TestCase):
+    def setUp(self):
+        self.usuario = CustomUser.objects.create_user(
+            username="eval_web", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.otro = CustomUser.objects.create_user(
+            username="otro_web", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.curso = Curso.objects.create(
+            titulo="Seguridad Web", estado=Curso.Estado.PUBLICADO
+        )
+        self.examen = Examen.objects.create(
+            curso=self.curso,
+            titulo="Examen Web",
+            puntaje_minimo_aprobacion=70,
+            max_intentos=2,
+        )
+        self.p1 = Pregunta.objects.create(
+            examen=self.examen,
+            texto="¿Protocolo seguro?",
+            tipo=Pregunta.Tipo.OPCION_UNICA,
+            puntos=1,
+            orden=1,
+        )
+        self.p1_ok = OpcionRespuesta.objects.create(
+            pregunta=self.p1, texto="HTTPS", es_correcta=True
+        )
+        self.p1_bad = OpcionRespuesta.objects.create(
+            pregunta=self.p1, texto="Telnet", es_correcta=False
+        )
+
+        self.p2 = Pregunta.objects.create(
+            examen=self.examen,
+            texto="¿Controles válidos?",
+            tipo=Pregunta.Tipo.OPCION_MULTIPLE,
+            puntos=1,
+            orden=2,
+        )
+        self.p2_ok1 = OpcionRespuesta.objects.create(
+            pregunta=self.p2, texto="MFA", es_correcta=True
+        )
+        self.p2_ok2 = OpcionRespuesta.objects.create(
+            pregunta=self.p2, texto="Backup", es_correcta=True
+        )
+        self.p2_bad = OpcionRespuesta.objects.create(
+            pregunta=self.p2, texto="Clave 123", es_correcta=False
+        )
+
+    def test_presentar_examen_resultados_y_permisos(self):
+        self.client.force_login(self.usuario)
+
+        # GET inicia intento 1
+        resp_get = self.client.get(
+            reverse("quizzes:presentar_examen", args=[self.examen.id])
+        )
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Intento 1 de 2")
+        self.assertContains(resp_get, "¿Protocolo seguro?")
+
+        # POST intento 1 reprobado (0%) -> no revela respuesta correcta
+        resp_post1 = self.client.post(
+            reverse("quizzes:presentar_examen", args=[self.examen.id]),
+            {
+                f"pregunta_{self.p1.id}": str(self.p1_bad.id),
+                f"pregunta_{self.p2.id}": [str(self.p2_ok1.id)],
+            },
+        )
+        intento1 = IntentoExamen.objects.get(
+            usuario=self.usuario, examen=self.examen, numero_intento=1
+        )
+        self.assertRedirects(
+            resp_post1,
+            reverse("quizzes:resultado_intento", args=[intento1.id]),
+        )
+
+        resp_res1 = self.client.get(
+            reverse("quizzes:resultado_intento", args=[intento1.id])
+        )
+        self.assertEqual(resp_res1.status_code, 200)
+        self.assertContains(resp_res1, "No Aprobado")
+        self.assertNotContains(resp_res1, "Respuesta correcta:")
+
+        # Otro empleado recibe 403 al intentar ver el resultado ajeno
+        self.client.force_login(self.otro)
+        self.assertEqual(
+            self.client.get(
+                reverse("quizzes:resultado_intento", args=[intento1.id])
+            ).status_code,
+            403,
+        )
+
+        # Intento 2 aprobado (100%) -> revela respuesta correcta
+        self.client.force_login(self.usuario)
+        self.client.get(reverse("quizzes:presentar_examen", args=[self.examen.id]))
+        resp_post2 = self.client.post(
+            reverse("quizzes:presentar_examen", args=[self.examen.id]),
+            {
+                f"pregunta_{self.p1.id}": str(self.p1_ok.id),
+                f"pregunta_{self.p2.id}": [str(self.p2_ok1.id), str(self.p2_ok2.id)],
+            },
+        )
+        intento2 = IntentoExamen.objects.get(
+            usuario=self.usuario, examen=self.examen, numero_intento=2
+        )
+        self.assertRedirects(
+            resp_post2,
+            reverse("quizzes:resultado_intento", args=[intento2.id]),
+        )
+        resp_res2 = self.client.get(
+            reverse("quizzes:resultado_intento", args=[intento2.id])
+        )
+        self.assertContains(resp_res2, "Aprobado")
+        self.assertContains(resp_res2, "100%")

@@ -1,47 +1,59 @@
 {% extends 'base.html' %}
 
-{% block title %}Resultados del Cuestionario - NRC Training Portal{% endblock %}
-{% block header_title %}NRC Training Portal{% endblock %}
+{% block title %}Resultados: {{ examen.titulo }} - NRC Training Portal{% endblock %}
+{% block header_title %}{{ curso.titulo }}{% endblock %}
 
 {% block content %}
-<div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
+<div class="max-w-[1100px] mx-auto w-full flex flex-col gap-8 pb-16">
   <!-- Encabezado -->
   <div>
     <div class="flex items-center gap-1.5 text-on-surface-variant text-xs font-semibold mb-2">
       <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-      <a href="{% url 'leccion' %}" class="hover:underline hover:text-primary transition-colors">Volver al módulo</a>
+      <a href="{% url 'courses:curso_detalle' curso.id %}" class="hover:underline hover:text-primary transition-colors">Volver al curso</a>
     </div>
     <h1 class="font-headline font-bold text-3xl md:text-4xl text-on-surface tracking-tight">
-      Resultados del Cuestionario
+      Resultados de la Evaluación
     </h1>
     <p class="text-sm md:text-base text-on-surface-variant font-normal mt-1">
-      Módulo 3: Protocolos de Seguridad en Campo
+      {{ examen.titulo }} · Intento #{{ intento.numero_intento }}
     </p>
   </div>
 
   <!-- Bento Grid de Resumen -->
   <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-    <!-- Tarjeta de Aprobado (2 Columnas) -->
     <div class="md:col-span-2 bg-white rounded-2xl border border-surface-variant p-6 md:p-8 flex flex-col md:flex-row items-center justify-between gap-6 shadow-xs">
       <div class="flex flex-col gap-2 text-center md:text-left">
-        <div class="inline-flex items-center gap-1.5 bg-green-100 text-green-800 border border-green-200 px-3 py-1 rounded-full self-center md:self-start mb-2">
-          <span class="material-symbols-outlined text-[16px]">verified</span>
-          <span class="text-[11px] font-bold uppercase tracking-wider">Aprobado</span>
-        </div>
-        <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface">
-          ¡Excelente trabajo!
-        </h2>
-        <p class="text-xs md:text-sm text-secondary max-w-md leading-relaxed">
-          Has superado el umbral requerido del 80%. Ahora estás listo para proceder a la siguiente sección del entrenamiento de despliegue en terreno.
-        </p>
+        {% if intento.aprobado %}
+          <div class="inline-flex items-center gap-1.5 bg-green-100 text-green-800 border border-green-200 px-3 py-1 rounded-full self-center md:self-start mb-2">
+            <span class="material-symbols-outlined text-[16px]">verified</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider">Aprobado</span>
+          </div>
+          <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface">
+            ¡Excelente trabajo!
+          </h2>
+          <p class="text-xs md:text-sm text-secondary max-w-md leading-relaxed">
+            Superaste la nota mínima requerida de {{ examen.puntaje_minimo_aprobacion }}%.
+          </p>
+        {% else %}
+          <div class="inline-flex items-center gap-1.5 bg-red-100 text-red-800 border border-red-200 px-3 py-1 rounded-full self-center md:self-start mb-2">
+            <span class="material-symbols-outlined text-[16px]">cancel</span>
+            <span class="text-[11px] font-bold uppercase tracking-wider">No Aprobado</span>
+          </div>
+          <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface">
+            Requiere refuerzo
+          </h2>
+          <p class="text-xs md:text-sm text-secondary max-w-md leading-relaxed">
+            La nota mínima de aprobación es {{ examen.puntaje_minimo_aprobacion }}%. Te quedan {{ estado_examen.intentos_restantes }} intento(s) disponible(s).
+          </p>
+        {% endif %}
       </div>
 
-      <!-- Círculo de Puntuación 85% -->
+      <!-- Círculo de Puntuación -->
       <div class="relative w-36 h-36 flex items-center justify-center shrink-0">
         <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
           <circle class="text-gray-200" cx="50" cy="50" fill="none" r="45" stroke="currentColor" stroke-width="8" />
           <circle
-            class="text-primary-container"
+            class="{% if intento.aprobado %}text-green-600{% else %}text-primary-container{% endif %}"
             cx="50"
             cy="50"
             fill="none"
@@ -49,77 +61,113 @@
             stroke="currentColor"
             stroke-width="8"
             stroke-dasharray="283"
-            stroke-dashoffset="42.45"
+            stroke-dashoffset="{{ dashoffset }}"
             stroke-linecap="round"
           />
         </svg>
         <div class="absolute flex flex-col items-center">
-          <span class="font-headline font-bold text-3xl text-on-surface">85%</span>
+          <span class="font-headline font-bold text-3xl text-on-surface">{{ intento.puntaje_obtenido }}%</span>
           <span class="text-[10px] text-secondary font-medium uppercase">Puntaje</span>
         </div>
       </div>
     </div>
 
-    <!-- Acciones Siguientes (1 Columna) -->
+    <!-- Acciones Siguientes -->
     <div class="bg-white rounded-2xl border border-surface-variant p-6 md:p-8 flex flex-col justify-center gap-4 shadow-xs">
       <div>
         <h3 class="font-headline font-bold text-lg text-on-surface mb-1">Próximos pasos</h3>
-        <p class="text-xs text-secondary leading-relaxed">Continúa con tu ruta de aprendizaje para completar la acreditación.</p>
+        <p class="text-xs text-secondary leading-relaxed">
+          {% if intento.aprobado %}
+            Puedes regresar al temario del curso para continuar avanzando.
+          {% elif estado_examen.puede_iniciar %}
+            Repasa el material del módulo e intenta la evaluación nuevamente.
+          {% else %}
+            Has completado todos los intentos permitidos para esta evaluación.
+          {% endif %}
+        </p>
       </div>
 
-      <a href="{% url 'leccion' %}" class="w-full bg-primary-container hover:bg-primary text-white text-xs font-bold py-2.5 px-4 rounded-xl transition-colors shadow-sm flex justify-center items-center gap-2">
-        <span>Siguiente Video</span>
+      <a href="{% url 'courses:curso_detalle' curso.id %}" class="w-full bg-primary-container hover:bg-primary text-white text-xs font-bold py-2.5 px-4 rounded-xl transition-colors shadow-sm flex justify-center items-center gap-2">
+        <span>Volver al Curso</span>
         <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
       </a>
 
-      <a href="{% url 'cuestionario' %}" class="w-full bg-white border border-gray-300 hover:bg-gray-50 text-on-surface text-xs font-semibold py-2.5 px-4 rounded-xl transition-colors flex justify-center items-center gap-2">
-        <span class="material-symbols-outlined text-[18px]">replay</span>
-        <span>Reintentar (Opcional)</span>
-      </a>
+      {% if es_dueno and not intento.aprobado and estado_examen.puede_iniciar %}
+        <a href="{% url 'quizzes:presentar_examen' examen.id %}" class="w-full bg-white border border-gray-300 hover:bg-gray-50 text-on-surface text-xs font-semibold py-2.5 px-4 rounded-xl transition-colors flex justify-center items-center gap-2">
+          <span class="material-symbols-outlined text-[18px]">replay</span>
+          <span>Reintentar Evaluación</span>
+        </a>
+      {% endif %}
     </div>
   </div>
 
-  <!-- Desglose de Respuestas -->
+  <!-- Desglose Formativo de Respuestas -->
   <div class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-xs">
     <div class="p-6 border-b border-surface-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface-container-low">
-      <h3 class="font-headline font-bold text-lg text-on-surface">Desglose de Respuestas</h3>
+      <h3 class="font-headline font-bold text-lg text-on-surface">Retroalimentación Pregunta por Pregunta</h3>
       <div class="flex gap-4 text-xs font-semibold text-secondary">
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-green-600"></span> 17 Correctas</span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> 3 Incorrectas</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-green-600"></span> {{ correctas_count }} Correcta(s)</span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-600"></span> {{ incorrectas_count }} Incorrecta(s)</span>
       </div>
     </div>
 
     <div class="divide-y divide-surface-variant">
-      <!-- Correcta -->
-      <div class="p-6 flex gap-4 items-start">
-        <span class="material-symbols-outlined text-[24px] text-green-600 fill mt-0.5">check_circle</span>
-        <div class="flex-1">
-          <h4 class="font-headline font-bold text-sm text-on-surface mb-1">Pregunta 1: Procedimientos de Evacuación</h4>
-          <p class="text-xs text-secondary mb-2">¿Cuál es el primer paso al escuchar la alarma de nivel 3 en el complejo principal?</p>
-          <div class="bg-gray-100 rounded-lg p-3 inline-block">
-            <span class="text-xs text-on-surface font-medium">Tu respuesta: Asegurar equipos críticos y dirigirse al punto de encuentro A.</span>
-          </div>
-        </div>
-      </div>
+      {% for item in desglose %}
+        <div class="p-6 flex gap-4 items-start {% if not item.es_correcta %}bg-red-50/40{% endif %}">
+          <span class="material-symbols-outlined text-[24px] mt-0.5 {% if item.es_correcta %}text-green-600{% else %}text-red-600{% endif %}">
+            {% if item.es_correcta %}check_circle{% else %}cancel{% endif %}
+          </span>
+          <div class="flex-1 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <h4 class="font-headline font-bold text-sm text-on-surface">
+                Pregunta {{ forloop.counter }}
+              </h4>
+              <span class="text-xs font-semibold text-secondary">{{ item.puntos_obtenidos }} / {{ item.puntos_posibles }} pts</span>
+            </div>
+            <p class="text-sm text-on-surface">{{ item.pregunta.texto }}</p>
 
-      <!-- Incorrecta -->
-      <div class="p-6 flex gap-4 items-start bg-red-50/40">
-        <span class="material-symbols-outlined text-[24px] text-red-600 fill mt-0.5">cancel</span>
-        <div class="flex-1">
-          <h4 class="font-headline font-bold text-sm text-on-surface mb-1">Pregunta 2: Comunicaciones por Radio</h4>
-          <p class="text-xs text-secondary mb-2">Seleccione el canal correcto para reportar incidentes médicos no urgentes.</p>
-          <div class="flex flex-col gap-2">
-            <div class="border border-red-200 border-dashed rounded-lg p-2.5 inline-block self-start">
-              <span class="text-xs text-red-800">✕ Tu respuesta: Canal 4</span>
+            <div class="bg-white border border-surface-variant rounded-lg p-3 text-xs text-on-surface">
+              <span class="font-semibold">Tu respuesta:</span>
+              {% if item.opciones_seleccionadas %}
+                {% for op in item.opciones_seleccionadas %}{{ op.texto }}{% if not forloop.last %}, {% endif %}{% endfor %}
+              {% else %}
+                <span class="italic text-secondary">Sin respuesta seleccionada</span>
+              {% endif %}
             </div>
-            <div class="border-l-3 border-primary-container pl-3">
-              <span class="text-xs text-on-surface font-bold">Respuesta correcta: Canal 2</span>
-              <p class="text-[11px] text-secondary">El canal 2 está reservado para la coordinación logística y sanitaria ordinaria.</p>
-            </div>
+
+            {% if not item.es_correcta %}
+              {% if item.opciones_correctas is not None %}
+                <div class="border-l-4 border-primary-container pl-3 text-xs">
+                  <span class="font-bold text-on-surface">Respuesta correcta:</span>
+                  {% for op in item.opciones_correctas %}{{ op.texto }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                </div>
+              {% else %}
+                <p class="text-[11px] text-secondary italic">
+                  Por integridad de la evaluación, la respuesta correcta se revelará al aprobar o al completar los intentos permitidos.
+                </p>
+              {% endif %}
+            {% endif %}
           </div>
         </div>
-      </div>
+      {% empty %}
+        <div class="p-6 text-xs text-secondary">No hay detalle de respuestas registrado para este intento (intento histórico o migrado).</div>
+      {% endfor %}
     </div>
   </div>
+
+  <!-- Historial de Intentos -->
+  {% if historial_intentos|length > 1 %}
+  <div class="bg-white rounded-2xl border border-surface-variant p-6 shadow-xs">
+    <h3 class="font-headline font-bold text-base text-on-surface mb-3">Historial de Intentos</h3>
+    <div class="flex flex-wrap gap-2">
+      {% for h in historial_intentos %}
+        <a href="{% url 'quizzes:resultado_intento' h.id %}"
+           class="px-3 py-1.5 rounded-lg text-xs font-semibold border {% if h.id == intento.id %}border-primary bg-primary-fixed text-primary{% else %}border-surface-variant bg-surface-container-low text-on-surface{% endif %}">
+          Intento #{{ h.numero_intento }} · {{ h.puntaje_obtenido }}% ({% if h.aprobado %}Aprobado{% else %}Reprobado{% endif %})
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
 </div>
 {% endblock %}

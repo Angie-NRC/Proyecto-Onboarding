@@ -1,18 +1,21 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from courses.models import AsignacionCurso, Curso, ProgresoLeccion
+from courses.models import AsignacionCurso, Curso, Leccion, ProgresoLeccion
 from courses.services.asignaciones import inscribir_curso_optativo
-from courses.services.lecciones import usuario_puede_ver_curso
+from courses.services.lecciones import preparar_contexto_leccion, usuario_puede_ver_curso
 from courses.services.progreso import (
     calcular_progreso_curso,
     calcular_progreso_modulo,
+    marcar_leccion_completada,
+    modulo_desbloqueado,
 )
+from quizzes.models import IntentoExamen
 from quizzes.services.evaluacion import obtener_estado_examen_usuario
 from users.models import CustomUser, Unidad
 
@@ -25,6 +28,16 @@ def _es_admin_o_instructor(usuario: CustomUser) -> bool:
             or usuario.is_staff
             or usuario.rol in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
         )
+    )
+
+
+def _ultimo_intento_finalizado(usuario: CustomUser, examen):
+    return (
+        IntentoExamen.objects.filter(
+            usuario=usuario, examen=examen, fecha_finalizacion__isnull=False
+        )
+        .order_by("-numero_intento")
+        .first()
     )
 
 
@@ -141,6 +154,7 @@ def curso_detalle_view(request, curso_id: int):
             {
                 "examen": ex,
                 "estado": obtener_estado_examen_usuario(request.user, ex),
+                "ultimo_intento": _ultimo_intento_finalizado(request.user, ex),
             }
             for ex in modulo.examenes.all()
             if ex.preguntas.exists()
@@ -158,6 +172,7 @@ def curso_detalle_view(request, curso_id: int):
         {
             "examen": ex,
             "estado": obtener_estado_examen_usuario(request.user, ex),
+            "ultimo_intento": _ultimo_intento_finalizado(request.user, ex),
         }
         for ex in curso.examenes.prefetch_related("preguntas").all()
         if ex.preguntas.exists()
@@ -191,5 +206,128 @@ def inscribir_curso_view(request, curso_id: int):
             messages.info(request, f"Ya estabas inscrito en «{curso.titulo}».")
     except ValidationError as exc:
         messages.error(request, exc.message)
+
+    return redirect("courses:curso_detalle", curso_id=curso.id)
+
+
+@login_required
+def leccion_detalle_view(request, leccion_id: int):
+    """Visor polimórfico de lección (Video, Lectura o Documento/PDF)."""
+    leccion = get_object_or_404(
+        Leccion.objects.select_related("modulo", "modulo__curso"),
+        id=leccion_id,
+    )
+    modulo = leccion.modulo
+    curso = modulo.curso
+
+    if not usuario_puede_ver_curso(request.user, curso):
+        return HttpResponseForbidden("No tienes permisos para acceder a este curso.")
+
+    if not modulo_desbloqueado(request.user, modulo):
+        messages.warning(
+            request,
+            "Este módulo está bloqueado. Debes aprobar la evaluación del módulo anterior para acceder.",
+        )
+        return redirect("courses:curso_detalle", curso_id=curso.id)
+
+    contexto_leccion = preparar_contexto_leccion(leccion)
+    progreso_modulo = calcular_progreso_modulo(request.user, modulo)
+
+    lecciones_lista = list(modulo.lecciones.order_by("orden", "id"))
+    completadas_ids = set(
+        ProgresoLeccion.objects.filter(
+            usuario=request.user, leccion__modulo=modulo, completado=True
+        ).values_list("leccion_id", flat=True)
+    )
+
+    idx_actual = next(
+        (i for i, lec in enumerate(lecciones_lista) if lec.id == leccion.id), 0
+    )
+    leccion_anterior = lecciones_lista[idx_actual - 1] if idx_actual > 0 else None
+    siguiente_leccion = (
+        lecciones_lista[idx_actual + 1]
+        if idx_actual + 1 < len(lecciones_lista)
+        else None
+    )
+
+    lecciones_modulo = [
+        {
+            "leccion": lec,
+            "completado": lec.id in completadas_ids,
+            "actual": lec.id == leccion.id,
+        }
+        for lec in lecciones_lista
+    ]
+
+    examenes_modulo = [
+        {
+            "examen": ex,
+            "estado": obtener_estado_examen_usuario(request.user, ex),
+            "ultimo_intento": _ultimo_intento_finalizado(request.user, ex),
+        }
+        for ex in modulo.examenes.prefetch_related("preguntas").all()
+        if ex.preguntas.exists()
+    ]
+
+    return render(
+        request,
+        "leccion.html",
+        {
+            "curso": curso,
+            "modulo": modulo,
+            "leccion": leccion,
+            "contexto_leccion": contexto_leccion,
+            "ya_completada": leccion.id in completadas_ids,
+            "progreso_modulo": progreso_modulo,
+            "lecciones_modulo": lecciones_modulo,
+            "leccion_anterior": leccion_anterior,
+            "siguiente_leccion": siguiente_leccion,
+            "examenes_modulo": examenes_modulo,
+        },
+    )
+
+
+@login_required
+@require_POST
+def completar_leccion_view(request, leccion_id: int):
+    """Marca la lección como completada y avanza al siguiente paso del curso."""
+    leccion = get_object_or_404(
+        Leccion.objects.select_related("modulo", "modulo__curso"),
+        id=leccion_id,
+    )
+    modulo = leccion.modulo
+    curso = modulo.curso
+
+    try:
+        marcar_leccion_completada(request.user, leccion)
+    except PermissionDenied as exc:
+        return HttpResponseForbidden(str(exc))
+
+    messages.success(request, f"Lección «{leccion.titulo}» marcada como completada.")
+
+    lecciones_lista = list(modulo.lecciones.order_by("orden", "id"))
+    idx_actual = next(
+        (i for i, lec in enumerate(lecciones_lista) if lec.id == leccion.id), -1
+    )
+    if 0 <= idx_actual + 1 < len(lecciones_lista):
+        return redirect(
+            "courses:leccion_detalle", leccion_id=lecciones_lista[idx_actual + 1].id
+        )
+
+    for ex in modulo.examenes.prefetch_related("preguntas").order_by("id"):
+        if not ex.preguntas.exists():
+            continue
+        estado = obtener_estado_examen_usuario(request.user, ex)
+        if not estado["ya_aprobado"] and estado["puede_iniciar"]:
+            return redirect("quizzes:presentar_examen", examen_id=ex.id)
+
+    modulos_curso = list(curso.modulos.order_by("orden", "id"))
+    idx_mod = next((i for i, m in enumerate(modulos_curso) if m.id == modulo.id), -1)
+    if 0 <= idx_mod + 1 < len(modulos_curso):
+        siguiente_mod = modulos_curso[idx_mod + 1]
+        if modulo_desbloqueado(request.user, siguiente_mod):
+            primera_lec = siguiente_mod.lecciones.order_by("orden", "id").first()
+            if primera_lec:
+                return redirect("courses:leccion_detalle", leccion_id=primera_lec.id)
 
     return redirect("courses:curso_detalle", curso_id=curso.id)

@@ -95,13 +95,23 @@
                   {% if lec_item.completado %}check_circle{% elif lec_item.leccion.tipo == 'VIDEO' %}play_circle{% elif lec_item.leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
                 </span>
                 <div class="min-w-0">
-                  <p class="text-sm font-semibold text-on-surface truncate">{{ lec_item.leccion.titulo }}</p>
+                  {% if item.progreso.desbloqueado %}
+                    <a href="{% url 'courses:leccion_detalle' lec_item.leccion.id %}" class="text-sm font-semibold text-on-surface hover:text-primary truncate block">
+                      {{ lec_item.leccion.titulo }}
+                    </a>
+                  {% else %}
+                    <p class="text-sm font-semibold text-on-surface truncate">{{ lec_item.leccion.titulo }}</p>
+                  {% endif %}
                   <p class="text-[11px] text-secondary">{{ lec_item.leccion.get_tipo_display }} · {{ lec_item.leccion.duracion_minutos }} min</p>
                 </div>
               </div>
-              <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {% if lec_item.completado %}bg-green-100 text-green-800{% else %}bg-surface-container text-on-surface-variant{% endif %}">
-                {% if lec_item.completado %}Completada{% elif item.progreso.desbloqueado %}Disponible (Visor en Día 18){% else %}Bloqueada{% endif %}
-              </span>
+              {% if item.progreso.desbloqueado %}
+                <a href="{% url 'courses:leccion_detalle' lec_item.leccion.id %}" class="text-[11px] font-bold px-3 py-1.5 rounded-lg {% if lec_item.completado %}bg-green-100 text-green-800 hover:bg-green-200{% else %}bg-primary-container text-white hover:bg-primary{% endif %} transition-colors shrink-0">
+                  {% if lec_item.completado %}Repasar{% else %}Abrir lección{% endif %}
+                </a>
+              {% else %}
+                <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-surface-container text-on-surface-variant shrink-0">Bloqueada</span>
+              {% endif %}
             </div>
           {% empty %}
             <div class="px-5 py-4 text-xs text-secondary">Este módulo aún no tiene lecciones cargadas.</div>
@@ -119,9 +129,22 @@
                   </p>
                 </div>
               </div>
-              <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg {% if ex_item.estado.ya_aprobado %}bg-green-100 text-green-800{% elif item.progreso.desbloqueado %}bg-primary-fixed text-primary{% else %}bg-red-50 text-red-700{% endif %}">
-                {% if ex_item.estado.ya_aprobado %}Aprobado{% elif item.progreso.desbloqueado %}Evaluación (Día 19){% else %}Bloqueado{% endif %}
-              </span>
+              <div class="flex items-center gap-2 shrink-0">
+                {% if item.progreso.desbloqueado and ex_item.estado.puede_iniciar %}
+                  <a href="{% url 'quizzes:presentar_examen' ex_item.examen.id %}" class="text-[11px] font-bold px-3 py-1.5 rounded-lg bg-primary-container text-white hover:bg-primary transition-colors">
+                    {% if ex_item.estado.intento_abierto %}Continuar examen{% else %}Presentar examen{% endif %}
+                  </a>
+                {% elif ex_item.estado.ya_aprobado %}
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-green-100 text-green-800">Aprobado</span>
+                {% elif not item.progreso.desbloqueado %}
+                  <span class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-red-50 text-red-700">Bloqueado</span>
+                {% endif %}
+                {% if ex_item.ultimo_intento %}
+                  <a href="{% url 'quizzes:resultado_intento' ex_item.ultimo_intento.id %}" class="text-[11px] font-bold px-3 py-1.5 rounded-lg border border-surface-variant bg-white text-on-surface hover:bg-surface-container">
+                    Ver resultado
+                  </a>
+                {% endif %}
+              </div>
             </div>
           {% endfor %}
         </div>
@@ -147,9 +170,26 @@
             </p>
           </div>
         </div>
-        <span class="text-xs font-bold px-3 py-1.5 rounded-lg {% if ex_item.estado.ya_aprobado %}bg-green-100 text-green-800{% else %}bg-primary-fixed text-primary{% endif %}">
-          {% if ex_item.estado.ya_aprobado %}Aprobado ({{ ex_item.estado.mejor_puntaje }}%){% else %}Pendiente (Día 19){% endif %}
-        </span>
+        <div class="flex items-center gap-2 shrink-0">
+          {% if ex_item.estado.puede_iniciar %}
+            <a href="{% url 'quizzes:presentar_examen' ex_item.examen.id %}" class="text-xs font-bold px-4 py-2 rounded-lg bg-primary-container text-white hover:bg-primary transition-colors">
+              {% if ex_item.estado.intento_abierto %}Continuar examen{% else %}Presentar examen{% endif %}
+            </a>
+          {% elif ex_item.estado.ya_aprobado %}
+            <span class="text-xs font-bold px-3 py-1.5 rounded-lg bg-green-100 text-green-800">
+              Aprobado ({{ ex_item.estado.mejor_puntaje }}%)
+            </span>
+          {% else %}
+            <span class="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 text-red-700">
+              {{ ex_item.estado.motivo_bloqueo }}
+            </span>
+          {% endif %}
+          {% if ex_item.ultimo_intento %}
+            <a href="{% url 'quizzes:resultado_intento' ex_item.ultimo_intento.id %}" class="text-xs font-bold px-3 py-1.5 rounded-lg border border-surface-variant bg-white text-on-surface hover:bg-surface-container">
+              Ver resultado
+            </a>
+          {% endif %}
+        </div>
       </div>
     {% endfor %}
   </section>

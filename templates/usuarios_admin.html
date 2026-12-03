@@ -1,222 +1,266 @@
 {% extends 'base.html' %}
 
-{% block title %}Gestión de Usuarios - NRC Training Portal{% endblock %}
-{% block header_title %}NRC Training Portal{% endblock %}
+{% block title %}Gestión de Usuarios y Equivalencias - NRC Training Portal{% endblock %}
+{% block header_title %}Gestión de Usuarios{% endblock %}
 
 {% block content %}
 <div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
   <div class="flex justify-between items-end border-b border-surface-variant pb-6">
     <div>
       <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface tracking-tight mb-1">
-        Manage Users
+        Gestión de Usuarios y Equivalencias Azure AD
       </h2>
       <p class="text-sm text-on-surface-variant">
-        Register new personnel or manage existing access rights and operational deployments.
+        Administra colaboradores, roles organizacionales y las tablas de equivalencia para el inicio de sesión con Microsoft.
       </p>
     </div>
   </div>
 
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
-    <!-- Registration Form (xl:col-span-4) -->
-    <div class="xl:col-span-4 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs relative overflow-hidden">
-      <div class="absolute top-0 right-0 w-32 h-32 bg-primary-fixed-dim rounded-full blur-3xl opacity-20 pointer-events-none"></div>
-
-      <div class="flex items-center gap-2 mb-6">
+    <!-- Formulario Nuevo Usuario -->
+    <div class="xl:col-span-4 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs">
+      <div class="flex items-center gap-2 mb-5">
         <span class="material-symbols-outlined text-primary text-[22px]">person_add</span>
-        <h3 class="font-headline font-bold text-lg text-on-surface">New User</h3>
+        <h3 class="font-headline font-bold text-lg text-on-surface">Nuevo Usuario</h3>
       </div>
 
-      <form method="POST" action="{% url 'usuarios_admin' %}" class="flex flex-col gap-4">
+      <form method="POST" action="{% url 'gestion_usuarios' %}" class="flex flex-col gap-3.5">
         {% csrf_token %}
-        <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
-            Full Name
-          </label>
-          <input
-            type="text"
-            name="full_name"
-            required
-            placeholder="e.g. Elena Rostova"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-          />
-        </div>
+        <input type="hidden" name="action" value="crear_usuario">
 
         <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
-            NRC Email Address
-          </label>
-          <input
-            type="email"
-            name="email"
-            required
-            placeholder="e.rostova@nrc.no"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-          />
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Usuario</label>
+          <input type="text" name="username" required placeholder="ej. maria.perez"
+                 class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
         </div>
-
-        <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
-            Initial Temporary Password
-          </label>
-          <input
-            type="password"
-            name="password"
-            placeholder="••••••••••••"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3.5 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-          />
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase mb-1">Nombres</label>
+            <input type="text" name="first_name" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase mb-1">Apellidos</label>
+            <input type="text" name="last_name" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+          </div>
         </div>
-
         <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
-            Operational Role
-          </label>
-          <select
-            name="role"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
-          >
-            <option value="employee">Standard Staff (Learner)</option>
-            <option value="manager">Field Supervisor</option>
-            <option value="admin">Global Administrator</option>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Correo Corporativo</label>
+          <input type="email" name="email" placeholder="nombre@nrc.no"
+                 class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Contraseña (opcional si usa SSO)</label>
+          <input type="password" name="password" placeholder="••••••••"
+                 class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Cargo</label>
+          <input type="text" name="cargo" placeholder="Analista"
+                 class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Rol</label>
+          <select name="rol" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+            {% for val, label in roles %}
+              <option value="{{ val }}" {% if val == 'EMPLEADO' %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
           </select>
         </div>
-
-        <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
-            Operational Unit / Duty Station
-          </label>
-          <select
-            name="department"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary"
-          >
-            <option value="Field Ops">Field Operations (Frontline)</option>
-            <option value="Logistics">Logistics & Supply Chain</option>
-            <option value="HQ">Headquarters (Geneva / Oslo)</option>
-            <option value="Medical">Emergency Health Unit</option>
-            <option value="Human Resources">Human Resources & Recruitment</option>
-            <option value="Finance">Finance & Compliance</option>
-          </select>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase mb-1">Unidad</label>
+            <select name="unidad" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+              <option value="">Sin unidad</option>
+              {% for u in unidades %}
+                <option value="{{ u.id }}">{{ u.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase mb-1">País</label>
+            <select name="pais" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+              <option value="">Sin país</option>
+              {% for p in paises %}
+                <option value="{{ p.id }}">{{ p.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
         </div>
 
-        <button
-          type="submit"
-          class="w-full mt-2 bg-primary hover:bg-primary-container text-white font-headline font-bold py-3 px-4 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2"
-        >
+        <button type="submit" class="w-full mt-2 bg-primary hover:bg-primary-container text-white font-headline font-bold py-2.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2">
           <span class="material-symbols-outlined text-[18px]">add_circle</span>
-          Register User
+          <span>Crear Usuario</span>
         </button>
       </form>
     </div>
 
-    <!-- Active Personnel Directory (xl:col-span-8) -->
+    <!-- Directorio de Personal -->
     <div class="xl:col-span-8 flex flex-col gap-4">
-      <!-- Search & Filters -->
-      <div class="bg-surface-container-lowest rounded-2xl p-4 border border-surface-variant flex flex-col sm:flex-row gap-3 items-center justify-between shadow-xs">
-        <div class="relative w-full sm:w-72">
-          <span class="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant text-[20px]">search</span>
-          <input
-            type="text"
-            id="userSearch"
-            placeholder="Search name, email, unit..."
-            class="w-full bg-surface-container-low border border-surface-variant rounded-lg pl-9 pr-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
-          />
-        </div>
+      <form method="GET" action="{% url 'gestion_usuarios' %}" class="bg-surface-container-lowest rounded-2xl p-4 border border-surface-variant flex flex-wrap gap-3 items-center shadow-xs">
+        <input type="text" name="q" value="{{ filtro_q }}" placeholder="Buscar usuario, nombre, correo o cargo..."
+               class="flex-1 min-w-[200px] bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+        <select name="rol" class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          <option value="">Todos los roles</option>
+          {% for val, label in roles %}
+            <option value="{{ val }}" {% if filtro_rol == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        <select name="unidad" class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          <option value="">Todas las unidades</option>
+          {% for u in unidades %}
+            <option value="{{ u.id }}" {% if filtro_unidad == u.id %}selected{% endif %}>{{ u.nombre }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="px-4 py-2 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary-container">Filtrar</button>
+      </form>
 
-        <div class="flex items-center gap-2 w-full sm:w-auto">
-          <span class="text-xs text-on-surface-variant font-medium hidden md:inline">Showing {{ users|length|default:"6" }} personnel</span>
-          <span class="px-3 py-1.5 bg-surface-container rounded-lg text-xs font-bold text-on-surface-variant">Active Sync</span>
-        </div>
-      </div>
-
-      <!-- Personnel Table -->
       <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="w-full text-left text-sm text-on-surface">
-            <thead class="bg-surface-container-low border-b border-surface-variant text-xs uppercase font-bold text-on-surface-variant">
+          <table class="w-full text-left text-xs text-on-surface">
+            <thead class="bg-surface-container-low border-b border-surface-variant uppercase font-bold text-on-surface-variant">
               <tr>
-                <th class="px-6 py-4">User</th>
-                <th class="px-6 py-4">Role</th>
-                <th class="px-6 py-4">Unit</th>
-                <th class="px-6 py-4">Status</th>
-                <th class="px-6 py-4 text-right">Actions</th>
+                <th class="px-4 py-3">Usuario</th>
+                <th class="px-4 py-3">Rol</th>
+                <th class="px-4 py-3">Unidad / País / Cargo</th>
+                <th class="px-4 py-3">Activo</th>
+                <th class="px-4 py-3 text-right">Guardar</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-surface-variant">
-              {% for u in users %}
-              <tr class="hover:bg-surface-container-low transition-colors">
-                <td class="px-6 py-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                      {{ u.initials|default:"US" }}
-                    </div>
-                    <div>
-                      <div class="font-bold text-on-surface">{{ u.name }}</div>
-                      <div class="text-xs text-on-surface-variant">{{ u.email }}</div>
-                    </div>
+              {% for u in usuarios_page %}
+              <tr class="hover:bg-surface-container-low">
+                <td class="px-4 py-3">
+                  <form id="edit-user-{{ u.id }}" method="POST" action="{% url 'gestion_usuarios' %}" class="hidden">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="actualizar_usuario">
+                    <input type="hidden" name="usuario_id" value="{{ u.id }}">
+                  </form>
+                  <div class="font-bold">{{ u.get_full_name|default:u.username }}</div>
+                  <div class="text-[11px] text-secondary">{{ u.username }} · {{ u.email|default:"sin correo" }}</div>
+                </td>
+                <td class="px-4 py-3">
+                  <select form="edit-user-{{ u.id }}" name="rol" class="bg-white border border-surface-variant rounded px-2 py-1 text-xs">
+                    {% for val, label in roles %}
+                      <option value="{{ val }}" {% if u.rol == val %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                <td class="px-4 py-3 space-y-1">
+                  <div class="flex gap-1">
+                    <select form="edit-user-{{ u.id }}" name="unidad" class="bg-white border border-surface-variant rounded px-2 py-1 text-xs">
+                      <option value="">Sin unidad</option>
+                      {% for un in unidades %}
+                        <option value="{{ un.id }}" {% if u.unidad_id == un.id %}selected{% endif %}>{{ un.nombre }}</option>
+                      {% endfor %}
+                    </select>
+                    <select form="edit-user-{{ u.id }}" name="pais" class="bg-white border border-surface-variant rounded px-2 py-1 text-xs">
+                      <option value="">Sin país</option>
+                      {% for pa in paises %}
+                        <option value="{{ pa.id }}" {% if u.pais_id == pa.id %}selected{% endif %}>{{ pa.nombre }}</option>
+                      {% endfor %}
+                    </select>
                   </div>
+                  <input form="edit-user-{{ u.id }}" type="text" name="cargo" value="{{ u.cargo }}" placeholder="Cargo"
+                         class="w-full bg-white border border-surface-variant rounded px-2 py-1 text-xs">
                 </td>
-                <td class="px-6 py-4">
-                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {% if u.role == 'admin' %}bg-primary-fixed text-primary font-bold{% elif u.role == 'manager' %}bg-tertiary-fixed text-tertiary{% else %}bg-surface-container text-on-surface-variant{% endif %}">
-                    {{ u.role|title }}
-                  </span>
+                <td class="px-4 py-3 text-center">
+                  <input form="edit-user-{{ u.id }}" type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %} class="rounded text-primary">
                 </td>
-                <td class="px-6 py-4 font-medium text-xs text-on-surface-variant">
-                  {{ u.area }}
-                </td>
-                <td class="px-6 py-4">
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold {% if u.status == 'Active' %}bg-green-100 text-green-800{% else %}bg-gray-200 text-gray-700{% endif %}">
-                    <span class="w-1.5 h-1.5 rounded-full {% if u.status == 'Active' %}bg-green-600{% else %}bg-gray-500{% endif %}"></span>
-                    {{ u.status }}
-                  </span>
-                </td>
-                <td class="px-6 py-4 text-right">
-                  <div class="flex items-center justify-end gap-1">
-                    <button class="p-1.5 hover:bg-surface-variant rounded-md text-on-surface-variant transition-colors" title="Toggle Status">
-                      <span class="material-symbols-outlined text-[18px]">sync</span>
-                    </button>
-                    <button class="p-1.5 hover:bg-red-50 text-red-600 rounded-md transition-colors" title="Delete User">
-                      <span class="material-symbols-outlined text-[18px]">delete</span>
-                    </button>
-                  </div>
+                <td class="px-4 py-3 text-right">
+                  <button form="edit-user-{{ u.id }}" type="submit" class="px-3 py-1.5 bg-primary-container text-white rounded-lg font-bold hover:bg-primary">
+                    Guardar
+                  </button>
                 </td>
               </tr>
               {% empty %}
-              <!-- Mock users list for initial template preview -->
-              <tr class="hover:bg-surface-container-low transition-colors">
-                <td class="px-6 py-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-bold text-xs shrink-0">AS</div>
-                    <div>
-                      <div class="font-bold text-on-surface">Alex Santos</div>
-                      <div class="text-xs text-on-surface-variant">alex.santos@nrc.org</div>
-                    </div>
-                  </div>
-                </td>
-                <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-surface-container text-on-surface-variant">Employee</span></td>
-                <td class="px-6 py-4 text-xs font-medium text-on-surface-variant">Field Ops</td>
-                <td class="px-6 py-4"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800"><span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>Active</span></td>
-                <td class="px-6 py-4 text-right"><span class="material-symbols-outlined text-[18px] text-on-surface-variant">more_vert</span></td>
-              </tr>
-              <tr class="hover:bg-surface-container-low transition-colors">
-                <td class="px-6 py-4">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center font-bold text-xs shrink-0">CM</div>
-                    <div>
-                      <div class="font-bold text-on-surface">Camila Morales</div>
-                      <div class="text-xs text-on-surface-variant">camila.morales@nrc.org</div>
-                    </div>
-                  </div>
-                </td>
-                <td class="px-6 py-4"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary-fixed text-primary">Admin</span></td>
-                <td class="px-6 py-4 text-xs font-medium text-on-surface-variant">HQ</td>
-                <td class="px-6 py-4"><span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-green-100 text-green-800"><span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>Active</span></td>
-                <td class="px-6 py-4 text-right"><span class="material-symbols-outlined text-[18px] text-on-surface-variant">more_vert</span></td>
-              </tr>
+                <tr><td colspan="5" class="px-4 py-6 text-center text-secondary">No se encontraron usuarios.</td></tr>
               {% endfor %}
             </tbody>
           </table>
         </div>
+
+        {% if usuarios_page.has_other_pages %}
+          <div class="px-4 py-3 border-t border-surface-variant flex items-center justify-between text-xs">
+            <span>Página {{ usuarios_page.number }} de {{ usuarios_page.paginator.num_pages }}</span>
+            <div class="flex gap-2">
+              {% if usuarios_page.has_previous %}
+                <a href="?page={{ usuarios_page.previous_page_number }}&q={{ filtro_q }}&rol={{ filtro_rol }}&unidad={{ filtro_unidad|default:'' }}" class="px-3 py-1 border rounded">Anterior</a>
+              {% endif %}
+              {% if usuarios_page.has_next %}
+                <a href="?page={{ usuarios_page.next_page_number }}&q={{ filtro_q }}&rol={{ filtro_rol }}&unidad={{ filtro_unidad|default:'' }}" class="px-3 py-1 border rounded">Siguiente</a>
+              {% endif %}
+            </div>
+          </div>
+        {% endif %}
       </div>
     </div>
   </div>
+
+  <!-- Equivalencias Microsoft Entra ID -->
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <!-- Mapeo Unidades Azure -->
+    <div class="bg-white rounded-2xl border border-surface-variant p-6 shadow-xs flex flex-col gap-4">
+      <h3 class="font-headline font-bold text-lg text-on-surface">Equivalencias de Unidades (Entra ID)</h3>
+      <form method="POST" action="{% url 'gestion_usuarios' %}" class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="crear_mapeo_unidad">
+        <input type="text" name="texto_azure" required placeholder="Ej. Information Technology"
+               class="flex-1 min-w-[160px] bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+        <select name="unidad" required class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          {% for u in unidades %}
+            <option value="{{ u.id }}">{{ u.nombre }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="px-4 py-2 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary-container">Agregar</button>
+      </form>
+      <div class="divide-y divide-surface-variant text-xs">
+        {% for m in mapeos_unidad %}
+          <div class="py-2 flex items-center justify-between">
+            <span><strong>{{ m.texto_azure }}</strong> → {{ m.unidad.nombre }}</span>
+            <form method="POST" action="{% url 'gestion_usuarios' %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="eliminar_mapeo_unidad">
+              <input type="hidden" name="mapeo_id" value="{{ m.id }}">
+              <button type="submit" class="text-red-600 font-semibold hover:underline">Eliminar</button>
+            </form>
+          </div>
+        {% empty %}
+          <p class="text-secondary py-2">Sin equivalencias de unidades registradas.</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Mapeo Países Azure -->
+    <div class="bg-white rounded-2xl border border-surface-variant p-6 shadow-xs flex flex-col gap-4">
+      <h3 class="font-headline font-bold text-lg text-on-surface">Equivalencias de Países (Entra ID)</h3>
+      <form method="POST" action="{% url 'gestion_usuarios' %}" class="flex flex-wrap gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="crear_mapeo_pais">
+        <input type="text" name="texto_azure" required placeholder="Ej. CO o Bogota Office"
+               class="flex-1 min-w-[160px] bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+        <select name="pais" required class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          {% for p in paises %}
+            <option value="{{ p.id }}">{{ p.nombre }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="px-4 py-2 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary-container">Agregar</button>
+      </form>
+      <div class="divide-y divide-surface-variant text-xs">
+        {% for m in mapeos_pais %}
+          <div class="py-2 flex items-center justify-between">
+            <span><strong>{{ m.texto_azure }}</strong> → {{ m.pais.nombre }}</span>
+            <form method="POST" action="{% url 'gestion_usuarios' %}">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="eliminar_mapeo_pais">
+              <input type="hidden" name="mapeo_id" value="{{ m.id }}">
+              <button type="submit" class="text-red-600 font-semibold hover:underline">Eliminar</button>
+            </form>
+          </div>
+        {% empty %}
+          <p class="text-secondary py-2">Sin equivalencias de países registradas.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
 </div>
 {% endblock %}

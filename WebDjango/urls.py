@@ -13,6 +13,7 @@ urlpatterns = [
     path("logout/", user_views.logout_view, name="logout"),
     path("catalogo/", course_views.catalogo_view, name="catalogo"),
     path("cursos/", include("courses.urls")),
+    path("evaluaciones/", include("quizzes.urls")),
     path("", include("dashboard.urls")),
 ]
 

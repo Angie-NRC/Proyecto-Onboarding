@@ -89,7 +89,7 @@
       <h3 class="font-headline font-bold text-lg text-on-surface mb-4">Historial de Exámenes</h3>
       <div class="flex flex-col gap-3">
         {% for intento in historial_intentos|slice:":4" %}
-          <div class="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low border border-surface-variant/80">
+          <a href="{% url 'quizzes:resultado_intento' intento.id %}" class="flex items-start gap-3 p-3 rounded-xl bg-surface-container-low border border-surface-variant/80 hover:border-primary transition-colors">
             <span class="material-symbols-outlined text-[22px] {% if intento.aprobado %}text-green-600{% else %}text-red-600{% endif %}">
               {% if intento.aprobado %}verified{% else %}cancel{% endif %}
             </span>
@@ -100,7 +100,7 @@
                 {% if intento.aprobado %}(Aprobado){% else %}(Reprobado){% endif %}
               </p>
             </div>
-          </div>
+          </a>
         {% empty %}
           <p class="text-xs text-on-surface-variant">Aún no has presentado evaluaciones.</p>
         {% endfor %}

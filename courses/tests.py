@@ -491,3 +491,104 @@ class CoursesViewsTests(TestCase):
             reverse("courses:curso_detalle", args=[self.curso_borr.id])
         )
         self.assertEqual(resp_inst.status_code, 200)
+
+
+class LeccionViewsTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_lec", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso Multimedia",
+            estado=Curso.Estado.PUBLICADO,
+        )
+        self.m1 = Modulo.objects.create(curso=self.curso, titulo="Módulo 1", orden=1)
+        self.m2 = Modulo.objects.create(curso=self.curso, titulo="Módulo 2", orden=2)
+
+        self.l_video = Leccion.objects.create(
+            modulo=self.m1,
+            titulo="Video YouTube",
+            tipo=Leccion.Tipo.VIDEO,
+            video_url="https://youtu.be/dQw4w9WgXcQ",
+            orden=1,
+        )
+        self.l_lectura = Leccion.objects.create(
+            modulo=self.m1,
+            titulo="Lectura Política",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="## Normas Clave\n\nTexto <script>alert(1)</script> seguro.",
+            orden=2,
+        )
+        self.l_doc = Leccion(
+            modulo=self.m1,
+            titulo="Guía PDF",
+            tipo=Leccion.Tipo.DOCUMENTO,
+            orden=3,
+        )
+        self.l_doc.archivo_documento.name = "lecciones/documentos/manual_seguridad.pdf"
+        self.l_doc.save()
+
+        self.l_m2 = Leccion.objects.create(
+            modulo=self.m2,
+            titulo="Lección Bloqueada",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Contenido M2",
+            orden=1,
+        )
+        self.examen_m1 = Examen.objects.create(modulo=self.m1, titulo="Quiz M1")
+        Pregunta.objects.create(examen=self.examen_m1, texto="¿Aprobado?", orden=1)
+
+    def test_visor_polimorfico_bloqueo_y_completar_redirige_a_examen(self):
+        self.client.force_login(self.empleado)
+
+        # Módulo 2 bloqueado redirige al detalle del curso
+        resp_bloq = self.client.get(
+            reverse("courses:leccion_detalle", args=[self.l_m2.id])
+        )
+        self.assertRedirects(
+            resp_bloq, reverse("courses:curso_detalle", args=[self.curso.id])
+        )
+
+        # Video embed
+        resp_v = self.client.get(
+            reverse("courses:leccion_detalle", args=[self.l_video.id])
+        )
+        self.assertEqual(resp_v.status_code, 200)
+        self.assertContains(resp_v, "https://www.youtube.com/embed/dQw4w9WgXcQ")
+
+        # Lectura XSS neutralizado
+        resp_l = self.client.get(
+            reverse("courses:leccion_detalle", args=[self.l_lectura.id])
+        )
+        self.assertEqual(resp_l.status_code, 200)
+        self.assertContains(resp_l, "<h2>Normas Clave</h2>")
+        self.assertNotContains(resp_l, "<script>alert(1)</script>")
+
+        # Documento PDF en iframe
+        resp_d = self.client.get(
+            reverse("courses:leccion_detalle", args=[self.l_doc.id])
+        )
+        self.assertEqual(resp_d.status_code, 200)
+        self.assertContains(resp_d, "<iframe")
+        self.assertContains(resp_d, "manual_seguridad.pdf")
+
+        # Completar primera lección redirige a la segunda
+        resp_c1 = self.client.post(
+            reverse("courses:completar_leccion", args=[self.l_video.id])
+        )
+        self.assertRedirects(
+            resp_c1, reverse("courses:leccion_detalle", args=[self.l_lectura.id])
+        )
+
+        # Completar última lección del módulo redirige al examen del módulo
+        resp_c3 = self.client.post(
+            reverse("courses:completar_leccion", args=[self.l_doc.id])
+        )
+        self.assertRedirects(
+            resp_c3, reverse("quizzes:presentar_examen", args=[self.examen_m1.id])
+        )
+        self.assertTrue(
+            ProgresoLeccion.objects.filter(
+                usuario=self.empleado, leccion=self.l_doc, completado=True
+            ).exists()
+        )

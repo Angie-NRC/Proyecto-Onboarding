@@ -1,144 +1,185 @@
 {% extends 'base.html' %}
 
-{% block title %}Lección de Video - NRC Training Portal{% endblock %}
-{% block header_title %}NRC Training Portal{% endblock %}
+{% block title %}{{ leccion.titulo }} - NRC Training Portal{% endblock %}
+{% block header_title %}{{ curso.titulo }}{% endblock %}
 
 {% block content %}
 <div class="max-w-[1200px] mx-auto w-full flex flex-col gap-6 pb-16">
-  <!-- Breadcrumbs -->
-  <nav class="flex items-center gap-1.5 text-xs text-on-surface-variant font-medium">
-    <a href="{% url 'mi_progreso' %}" class="hover:text-primary transition-colors">My Learning</a>
+  <!-- Migas de pan -->
+  <nav class="flex flex-wrap items-center gap-1.5 text-xs text-on-surface-variant font-medium">
+    <a href="{% url 'catalogo' %}" class="hover:text-primary transition-colors">Catálogo</a>
     <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-    <a href="{% url 'catalogo' %}" class="hover:text-primary transition-colors">Field Safety protocols</a>
+    <a href="{% url 'courses:curso_detalle' curso.id %}" class="hover:text-primary transition-colors">{{ curso.titulo }}</a>
     <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-    <span class="text-on-surface font-semibold">Module 2: Risk Assessment</span>
+    <span class="text-on-surface font-semibold">{{ modulo.titulo }}</span>
   </nav>
 
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-    <!-- Columna Izquierda: Reproductor & Detalle -->
+    <!-- Columna Izquierda: Contenido Polimórfico -->
     <div class="lg:col-span-8 flex flex-col gap-6">
-      <div class="bg-white rounded-xl overflow-hidden shadow-sm border border-surface-variant">
-        <div class="relative aspect-video w-full bg-black select-none">
-          <img
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuC9DeptL81DJ2BUk_EOAeUKMSFzWevjRlipBmTlcYwEENbD2ppfcd1gkHFSLjnuDmUneVVBhzRfQX0KJXrgd8waNPVKBzR5_IZXkwg_JgEr_C-Z6OpldTdR7Cj__TiTrng5_PzSW69eLhhe6E-u0M_z0GhdEWpLBYDrLbhQsuHxonQ6blFsOpI0FjpTiBfMjhXYP7KyUaRPZwGf4wCBzLu5525OL2FiPMjXW6g3Uppy5HWlvzuS-ljZ"
-            alt="Field Safety Protocols Video"
-            class="w-full h-full object-cover opacity-85"
-          />
-
-          <!-- Botón de Reproducción -->
-          <div class="absolute inset-0 flex items-center justify-center">
-            <button id="btnPlay" class="w-16 h-16 bg-primary-container text-white rounded-full flex items-center justify-center hover:scale-105 transition-transform shadow-lg cursor-pointer">
-              <span class="material-symbols-outlined text-[34px] fill">play_arrow</span>
-            </button>
-          </div>
-
-          <!-- Barra de Control Inferior -->
-          <div class="absolute bottom-0 left-0 right-0 h-14 bg-gradient-to-t from-black/85 via-black/40 to-transparent flex items-center px-4 gap-3">
-            <span class="material-symbols-outlined text-white text-[22px]">play_arrow</span>
-            <div class="flex-1 h-1.5 bg-white/30 rounded-full overflow-hidden">
-              <div class="h-full bg-primary-container rounded-full" style="width: 45%;"></div>
-            </div>
-            <span class="text-white text-xs font-mono">04:12 / 10:30</span>
-            <span class="material-symbols-outlined text-white text-[20px]">volume_up</span>
-            <span class="material-symbols-outlined text-white text-[20px]">fullscreen</span>
+      {% if leccion.tipo == 'VIDEO' %}
+        <div class="bg-white rounded-xl overflow-hidden shadow-sm border border-surface-variant">
+          <div class="relative aspect-video w-full bg-black">
+            {% if contexto_leccion.modo == 'embed' and contexto_leccion.embed_url %}
+              <iframe
+                src="{{ contexto_leccion.embed_url }}"
+                title="{{ leccion.titulo }}"
+                class="w-full h-full border-0"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            {% elif contexto_leccion.archivo_url %}
+              <video controls class="w-full h-full">
+                <source src="{{ contexto_leccion.archivo_url }}">
+                Tu navegador no soporta la reproducción directa de video.
+              </video>
+            {% else %}
+              <div class="w-full h-full flex items-center justify-center text-white text-sm">
+                No se encontró una fuente de video válida para esta lección.
+              </div>
+            {% endif %}
           </div>
         </div>
-      </div>
+      {% elif leccion.tipo == 'LECTURA' %}
+        <article class="bg-white rounded-xl p-6 md:p-8 shadow-xs border border-surface-variant">
+          <div class="prose prose-sm md:prose-base max-w-none text-on-surface space-y-4 leading-relaxed">
+            {{ contexto_leccion.html_lectura|safe }}
+          </div>
+        </article>
+      {% elif leccion.tipo == 'DOCUMENTO' %}
+        <div class="bg-white rounded-xl overflow-hidden shadow-xs border border-surface-variant">
+          {% if contexto_leccion.es_pdf and contexto_leccion.archivo_url %}
+            <iframe
+              src="{{ contexto_leccion.archivo_url }}"
+              title="{{ leccion.titulo }}"
+              class="w-full h-[640px] border-0 bg-surface-container-low"
+            ></iframe>
+            <div class="p-4 border-t border-surface-variant flex items-center justify-between bg-surface-container-low">
+              <span class="text-xs font-semibold text-on-surface-variant">{{ contexto_leccion.nombre_archivo }}</span>
+              <a href="{{ contexto_leccion.archivo_url }}" download class="px-4 py-2 bg-white border border-surface-variant rounded-lg text-xs font-bold text-primary hover:bg-surface-container flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px]">download</span>
+                <span>Descargar PDF</span>
+              </a>
+            </div>
+          {% else %}
+            <div class="p-8 flex flex-col items-center text-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-primary-fixed text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[30px]">description</span>
+              </div>
+              <div>
+                <h2 class="font-headline font-bold text-lg text-on-surface">{{ contexto_leccion.nombre_archivo|default:leccion.titulo }}</h2>
+                <p class="text-xs text-secondary mt-1">Descarga el archivo para consultar este material formativo.</p>
+              </div>
+              {% if contexto_leccion.archivo_url %}
+                <a href="{{ contexto_leccion.archivo_url }}" download class="px-5 py-2.5 bg-primary-container text-white rounded-xl text-xs font-bold hover:bg-primary transition-colors flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px]">download</span>
+                  <span>Descargar Archivo</span>
+                </a>
+              {% endif %}
+            </div>
+          {% endif %}
+        </div>
+      {% endif %}
 
-      <div class="flex flex-col gap-3">
-        <div class="flex items-center gap-2">
+      <!-- Metadatos y Acciones de Progreso -->
+      <div class="bg-white rounded-xl p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="bg-surface-container px-2.5 py-0.5 rounded text-xs font-medium text-on-surface-variant border border-surface-variant flex items-center gap-1">
-            <span class="material-symbols-outlined text-[14px]">schedule</span> 10 mins
+            <span class="material-symbols-outlined text-[14px]">schedule</span> {{ leccion.duracion_minutos }} min
           </span>
-          <span class="bg-surface-container px-2.5 py-0.5 rounded text-xs font-medium text-on-surface-variant border border-surface-variant flex items-center gap-1">
-            <span class="material-symbols-outlined text-[14px]">videocam</span> Video Oficial
+          <span class="bg-surface-container px-2.5 py-0.5 rounded text-xs font-medium text-on-surface-variant border border-surface-variant">
+            {{ leccion.get_tipo_display }}
           </span>
+          {% if ya_completada %}
+            <span class="bg-green-100 text-green-800 px-2.5 py-0.5 rounded text-xs font-bold flex items-center gap-1">
+              <span class="material-symbols-outlined text-[14px]">check_circle</span> Completada
+            </span>
+          {% endif %}
         </div>
 
         <h1 class="font-headline font-bold text-2xl md:text-3xl text-on-surface">
-          Identifying Environmental Hazards
+          {{ leccion.titulo }}
         </h1>
 
-        <p class="text-sm md:text-base text-on-surface-variant leading-relaxed max-w-prose">
-          In this lesson, we will cover the core principles of identifying potential hazards in unfamiliar field environments. You will learn to recognize signs of instability, assess weather-related risks, and understand the basic reporting structure for identified threats.
-        </p>
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-surface-variant">
+          <div class="flex items-center gap-2">
+            {% if leccion_anterior %}
+              <a href="{% url 'courses:leccion_detalle' leccion_anterior.id %}" class="px-4 py-2 bg-white border border-gray-300 text-on-surface rounded-lg text-xs font-semibold hover:bg-gray-50 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[16px]">chevron_left</span>
+                <span>Anterior</span>
+              </a>
+            {% endif %}
+            <a href="{% url 'courses:curso_detalle' curso.id %}" class="px-4 py-2 bg-white border border-gray-300 text-on-surface rounded-lg text-xs font-semibold hover:bg-gray-50">
+              Temario del Curso
+            </a>
+          </div>
 
-        <div class="flex flex-wrap gap-3 mt-4 pt-2 border-t border-surface-variant">
-          <button class="bg-white border border-gray-300 text-on-surface px-4 py-2 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer shadow-xs">
-            <span class="material-symbols-outlined text-[18px]">download</span>
-            Download Transcript
-          </button>
-          <button class="bg-white border border-gray-300 text-on-surface px-4 py-2 rounded-lg text-xs font-semibold hover:bg-gray-50 transition-colors flex items-center gap-2 cursor-pointer shadow-xs">
-            <span class="material-symbols-outlined text-[18px]">bookmark_add</span>
-            Save for Later
-          </button>
+          <form method="POST" action="{% url 'courses:completar_leccion' leccion.id %}">
+            {% csrf_token %}
+            <button type="submit" class="px-5 py-2.5 bg-primary-container text-white rounded-xl text-xs font-bold hover:bg-primary transition-colors flex items-center gap-2 shadow-sm cursor-pointer">
+              <span class="material-symbols-outlined text-[18px]">check_circle</span>
+              <span>{% if ya_completada %}Continuar al siguiente paso{% else %}Completar y continuar{% endif %}</span>
+            </button>
+          </form>
         </div>
       </div>
     </div>
 
-    <!-- Columna Derecha: Checklist del Módulo & Knowledge Check CTA -->
+    <!-- Columna Derecha: Checklist del Módulo y Evaluaciones -->
     <div class="lg:col-span-4 flex flex-col gap-6">
       <div class="bg-white p-6 rounded-xl shadow-xs border border-surface-variant">
-        <h2 class="font-headline font-bold text-lg text-on-surface mb-3">Course Content</h2>
-        
+        <h2 class="font-headline font-bold text-lg text-on-surface mb-3">Contenido del Módulo</h2>
+
         <div class="mb-5">
           <div class="flex justify-between items-center mb-1.5">
-            <span class="text-xs text-on-surface-variant font-medium">Module Progress</span>
-            <span class="text-xs font-bold text-primary-container">40%</span>
+            <span class="text-xs text-on-surface-variant font-medium">Progreso del módulo</span>
+            <span class="text-xs font-bold text-primary-container">{{ progreso_modulo.porcentaje }}%</span>
           </div>
           <div class="w-full h-2 bg-surface-variant rounded-full overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full" style="width: 40%;"></div>
+            <div class="h-full bg-primary-container rounded-full" style="width: {{ progreso_modulo.porcentaje }}%;"></div>
           </div>
         </div>
 
         <div class="flex flex-col gap-2">
-          <div class="flex items-start gap-3 p-3 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer">
-            <span class="material-symbols-outlined text-[20px] text-green-700 fill mt-0.5">check_circle</span>
-            <div>
-              <h3 class="text-xs font-bold text-on-surface">1. Introduction to Risk</h3>
-              <p class="text-[11px] text-secondary mt-0.5">5 mins • Video</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3 p-3 rounded-xl bg-orange-50 border border-orange-200">
-            <span class="material-symbols-outlined text-[20px] text-primary-container fill mt-0.5 animate-pulse">play_circle</span>
-            <div>
-              <h3 class="text-xs font-bold text-primary-container">2. Identifying Environmental Hazards</h3>
-              <p class="text-[11px] text-secondary mt-0.5">10 mins • Video</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3 p-3 rounded-xl opacity-60">
-            <span class="material-symbols-outlined text-[20px] text-secondary mt-0.5">lock</span>
-            <div>
-              <h3 class="text-xs font-bold text-secondary">3. Communication Protocols</h3>
-              <p class="text-[11px] text-secondary mt-0.5">15 mins • Interactive</p>
-            </div>
-          </div>
-
-          <div class="flex items-start gap-3 p-3 rounded-xl opacity-60">
-            <span class="material-symbols-outlined text-[20px] text-secondary mt-0.5">lock</span>
-            <div>
-              <h3 class="text-xs font-bold text-secondary">4. Emergency Evacuation</h3>
-              <p class="text-[11px] text-secondary mt-0.5">12 mins • Video</p>
-            </div>
-          </div>
+          {% for item in lecciones_modulo %}
+            <a href="{% url 'courses:leccion_detalle' item.leccion.id %}"
+               class="flex items-start gap-3 p-3 rounded-xl transition-colors {% if item.actual %}bg-orange-50 border border-orange-200{% else %}hover:bg-gray-50{% endif %}">
+              <span class="material-symbols-outlined text-[20px] mt-0.5 {% if item.completado %}text-green-700{% elif item.actual %}text-primary-container{% else %}text-secondary{% endif %}">
+                {% if item.completado %}check_circle{% elif item.leccion.tipo == 'VIDEO' %}play_circle{% elif item.leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
+              </span>
+              <div class="min-w-0">
+                <h3 class="text-xs font-bold {% if item.actual %}text-primary-container{% else %}text-on-surface{% endif %}">
+                  {{ forloop.counter }}. {{ item.leccion.titulo }}
+                </h3>
+                <p class="text-[11px] text-secondary mt-0.5">{{ item.leccion.duracion_minutos }} min • {{ item.leccion.get_tipo_display }}</p>
+              </div>
+            </a>
+          {% endfor %}
         </div>
       </div>
 
-      <!-- Prominent Quiz CTA Card -->
-      <div class="bg-white p-6 rounded-xl shadow-xs border-2 border-primary-container flex flex-col items-center text-center gap-3">
-        <div class="w-12 h-12 rounded-full bg-orange-50 text-primary-container flex items-center justify-center">
-          <span class="material-symbols-outlined text-[24px]">assignment</span>
+      {% for ex_item in examenes_modulo %}
+        <div class="bg-white p-6 rounded-xl shadow-xs border-2 border-primary-container flex flex-col items-center text-center gap-3">
+          <div class="w-12 h-12 rounded-full bg-orange-50 text-primary-container flex items-center justify-center">
+            <span class="material-symbols-outlined text-[24px]">assignment</span>
+          </div>
+          <h3 class="font-headline font-bold text-lg text-on-surface">{{ ex_item.examen.titulo }}</h3>
+          <p class="text-xs text-secondary leading-relaxed">
+            Nota mínima: {{ ex_item.examen.puntaje_minimo_aprobacion }}% · Intentos restantes: {{ ex_item.estado.intentos_restantes }}.
+          </p>
+          {% if ex_item.estado.puede_iniciar %}
+            <a href="{% url 'quizzes:presentar_examen' ex_item.examen.id %}" class="w-full bg-primary-container text-white py-2.5 px-4 rounded-lg font-bold text-xs hover:bg-primary transition-colors shadow-sm block">
+              {% if ex_item.estado.intento_abierto %}Continuar Cuestionario{% else %}Presentar Cuestionario{% endif %}
+            </a>
+          {% elif ex_item.ultimo_intento %}
+            <a href="{% url 'quizzes:resultado_intento' ex_item.ultimo_intento.id %}" class="w-full bg-green-600 text-white py-2.5 px-4 rounded-lg font-bold text-xs hover:bg-green-700 transition-colors shadow-sm block">
+              Ver Resultado ({{ ex_item.estado.mejor_puntaje }}%)
+            </a>
+          {% else %}
+            <span class="text-xs font-semibold text-red-700">{{ ex_item.estado.motivo_bloqueo }}</span>
+          {% endif %}
         </div>
-        <h3 class="font-headline font-bold text-lg text-on-surface">Knowledge Check</h3>
-        <p class="text-xs text-secondary leading-relaxed mb-2">
-          Complete the short quiz to verify your understanding of environmental hazards and unlock the next lesson.
-        </p>
-        <a href="{% url 'cuestionario' %}" class="w-full bg-primary-container text-white py-2.5 px-4 rounded-lg font-bold text-xs hover:bg-orange-600 transition-colors shadow-sm block">
-          Hacer Cuestionario
-        </a>
-      </div>
+      {% endfor %}
     </div>
   </div>
 </div>

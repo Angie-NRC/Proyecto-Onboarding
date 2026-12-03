@@ -99,10 +99,12 @@
           <span>Gestión de Cursos</span>
         </a>
 
-        <a href="{% url 'gestion_usuarios' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'gestion_usuarios' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' %}
+        <a href="{% url 'gestion_usuarios' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'usuarios_admin' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
           <span class="material-symbols-outlined text-[22px]">groups</span>
           <span>Usuarios</span>
         </a>
+        {% endif %}
 
         <a href="/admin/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant text-on-surface-variant">
           <span class="material-symbols-outlined text-[22px]">admin_panel_settings</span>

@@ -137,6 +137,7 @@ else:
     }
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+X_FRAME_OPTIONS = "SAMEORIGIN"
 
 # Autenticación y Microsoft Entra ID (SSO / Graph API)
 LOGIN_URL = "users:login"

@@ -3,7 +3,7 @@
     [string]$Action = "status"
 )
 
-$PgBase = "C:\Users\NicolasBeltran\.pgsql\17"
+$PgBase = if ($env:PG_LOCAL_BASE) { $env:PG_LOCAL_BASE } else { Join-Path $env:USERPROFILE ".pgsql\17" }
 $PgCtl = Join-Path $PgBase "pgsql\bin\pg_ctl.exe"
 $PgData = Join-Path $PgBase "data"
 $PgLog = Join-Path $PgBase "postgresql.log"

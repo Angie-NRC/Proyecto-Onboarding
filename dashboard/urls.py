@@ -9,4 +9,5 @@ urlpatterns = [
     path("panel/reportes/", views.reportes_admin_view, name="reportes_admin"),
     path("panel/contenido/", views.subir_recurso_view, name="subir_recurso"),
     path("panel/usuarios/", views.gestion_usuarios_view, name="gestion_usuarios"),
+    path("panel/usuarios/gestion/", views.gestion_usuarios_view, name="usuarios_admin"),
 ]
