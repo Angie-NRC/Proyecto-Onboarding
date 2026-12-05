@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
-from quizzes.models import Examen, IntentoExamen, Pregunta
+from quizzes.models import Examen, IntentoExamen, OpcionRespuesta, Pregunta
 from users.models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
 
 
@@ -457,3 +457,186 @@ class PanelLeccionesPolimorficasTests(TestCase):
             {"action": "eliminar_leccion", "leccion_id": l_tmp.id},
         )
         self.assertFalse(Leccion.objects.filter(id=l_tmp.id).exists())
+
+
+class PanelExamenesPreguntasTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_quiz_panel",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_quiz_panel",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso Evaluación Admin",
+            estado=Curso.Estado.BORRADOR,
+        )
+        self.modulo = Modulo.objects.create(
+            curso=self.curso, titulo="Módulo Único", orden=1
+        )
+        self.leccion = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="Lectura Base",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Contenido de estudio",
+            orden=1,
+        )
+
+    def test_crear_editar_reordenar_y_aprobar_examen_creado_en_panel(self):
+        self.client.force_login(self.instructor)
+
+        # Crear examen del módulo y examen final del curso
+        resp_m = self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {
+                "action": "crear_examen",
+                "modulo_id": self.modulo.id,
+                "titulo": "Quiz del Módulo",
+                "puntaje_minimo_aprobacion": "80",
+                "max_intentos": "3",
+                "tiempo_limite_minutos": "15",
+            },
+        )
+        examen_mod = Examen.objects.get(modulo=self.modulo, titulo="Quiz del Módulo")
+        self.assertRedirects(
+            resp_m, reverse("panel_editar_examen", args=[examen_mod.id])
+        )
+
+        self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {
+                "action": "crear_examen",
+                "modulo_id": "",
+                "titulo": "Examen Final Curso",
+                "puntaje_minimo_aprobacion": "70",
+                "max_intentos": "2",
+            },
+        )
+        examen_final = Examen.objects.get(curso=self.curso, titulo="Examen Final Curso")
+
+        # Empleado recibe 403 en el editor administrativo
+        self.client.force_login(self.empleado)
+        self.assertEqual(
+            self.client.get(
+                reverse("panel_editar_examen", args=[examen_mod.id])
+            ).status_code,
+            403,
+        )
+
+        # Instructor agrega preguntas de los 3 tipos
+        self.client.force_login(self.instructor)
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen_mod.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "¿Cuál es la clave segura?",
+                "tipo": Pregunta.Tipo.OPCION_UNICA,
+                "puntos": "2",
+                "opcion_texto_1": "123456",
+                "opcion_texto_2": "Frase larga con MFA",
+                "opcion_correcta": ["2"],
+            },
+        )
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen_mod.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "Selecciona buenas prácticas",
+                "tipo": Pregunta.Tipo.OPCION_MULTIPLE,
+                "puntos": "2",
+                "opcion_texto_1": "Bloquear pantalla",
+                "opcion_texto_2": "Compartir clave",
+                "opcion_texto_3": "Reportar phishing",
+                "opcion_correcta": ["1", "3"],
+            },
+        )
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen_mod.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "Nunca se comparte una contraseña",
+                "tipo": Pregunta.Tipo.VERDADERO_FALSO,
+                "puntos": "1",
+                "respuesta_vf": "V",
+            },
+        )
+
+        p1 = Pregunta.objects.get(examen=examen_mod, texto="¿Cuál es la clave segura?")
+        p2 = Pregunta.objects.get(examen=examen_mod, texto="Selecciona buenas prácticas")
+        p3 = Pregunta.objects.get(
+            examen=examen_mod, texto="Nunca se comparte una contraseña"
+        )
+        self.assertEqual(p1.opciones.count(), 2)
+        self.assertEqual(p2.opciones.filter(es_correcta=True).count(), 2)
+        self.assertEqual(p3.opciones.get(es_correcta=True).texto, "Verdadero")
+
+        # Editar p1 conservando los IDs de opciones existentes y actualizar config
+        ids_orig = list(p1.opciones.order_by("id").values_list("id", flat=True))
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen_mod.id]),
+            {
+                "action": "editar_pregunta",
+                "pregunta_id": p1.id,
+                "texto": "¿Cuál es la contraseña más robusta?",
+                "tipo": Pregunta.Tipo.OPCION_UNICA,
+                "puntos": "2",
+                "orden": str(p1.orden),
+                "opcion_texto_1": "Clave simple",
+                "opcion_texto_2": "Frase larga con MFA",
+                "opcion_correcta": ["2"],
+            },
+        )
+        ids_nuevos = list(p1.opciones.order_by("id").values_list("id", flat=True))
+        self.assertEqual(ids_orig, ids_nuevos)
+
+        # Reordenar p3 hacia arriba
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen_mod.id]),
+            {"action": "mover_pregunta", "pregunta_id": p3.id, "direccion": "subir"},
+        )
+        p2.refresh_from_db()
+        p3.refresh_from_db()
+        self.assertLess(p3.orden, p2.orden)
+
+        # Eliminar examen final sobrante
+        self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {"action": "eliminar_examen", "examen_id": examen_final.id},
+        )
+        self.assertFalse(Examen.objects.filter(id=examen_final.id).exists())
+
+        # Publicar curso y hacer que el empleado presente y apruebe el examen
+        self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {"action": "cambiar_estado_curso", "estado": Curso.Estado.PUBLICADO},
+        )
+
+        self.client.force_login(self.empleado)
+        resp_get = self.client.get(
+            reverse("quizzes:presentar_examen", args=[examen_mod.id])
+        )
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "¿Cuál es la contraseña más robusta?")
+
+        opt_p1_ok = p1.opciones.get(es_correcta=True).id
+        opt_p2_ok = [str(o.id) for o in p2.opciones.filter(es_correcta=True)]
+        opt_p3_ok = p3.opciones.get(es_correcta=True).id
+
+        resp_submit = self.client.post(
+            reverse("quizzes:presentar_examen", args=[examen_mod.id]),
+            {
+                f"pregunta_{p1.id}": str(opt_p1_ok),
+                f"pregunta_{p2.id}": opt_p2_ok,
+                f"pregunta_{p3.id}": str(opt_p3_ok),
+            },
+        )
+        intento = IntentoExamen.objects.get(usuario=self.empleado, examen=examen_mod)
+        self.assertRedirects(
+            resp_submit, reverse("quizzes:resultado_intento", args=[intento.id])
+        )
+        self.assertTrue(intento.aprobado)
+        self.assertEqual(intento.puntaje_obtenido, 100)

@@ -18,7 +18,7 @@ from courses.services.asignaciones import (
 )
 from courses.services.lecciones import preparar_contexto_leccion
 from courses.services.progreso import calcular_progreso_curso
-from quizzes.models import Examen, IntentoExamen
+from quizzes.models import Examen, IntentoExamen, OpcionRespuesta, Pregunta
 from quizzes.services.evaluacion import obtener_estado_examen_usuario
 from users.models import (
     CustomUser,
@@ -728,6 +728,63 @@ def panel_curso_detalle_view(request, curso_id: int):
                 leccion.delete()
                 messages.success(request, f"Lección «{nombre}» eliminada.")
 
+        elif action == "crear_examen":
+            titulo = (request.POST.get("titulo") or "").strip()[:255]
+            descripcion = (request.POST.get("descripcion") or "").strip()
+            modulo_id = (request.POST.get("modulo_id") or "").strip()
+            puntaje_minimo = _entero_no_negativo(
+                request.POST.get("puntaje_minimo_aprobacion"), 70
+            )
+            max_intentos = max(
+                1, _entero_no_negativo(request.POST.get("max_intentos"), 3)
+            )
+            tiempo_raw = (request.POST.get("tiempo_limite_minutos") or "").strip()
+            tiempo_limite = (
+                int(tiempo_raw) if tiempo_raw.isdigit() and int(tiempo_raw) > 0 else None
+            )
+
+            if not titulo:
+                messages.error(request, "El título del examen es obligatorio.")
+            else:
+                modulo_obj = (
+                    get_object_or_404(Modulo, id=int(modulo_id), curso=curso)
+                    if modulo_id.isdigit()
+                    else None
+                )
+                examen = Examen(
+                    curso=None if modulo_obj else curso,
+                    modulo=modulo_obj,
+                    titulo=titulo,
+                    descripcion=descripcion,
+                    puntaje_minimo_aprobacion=puntaje_minimo,
+                    max_intentos=max_intentos,
+                    tiempo_limite_minutos=tiempo_limite,
+                )
+                try:
+                    examen.full_clean()
+                except ValidationError as exc:
+                    for err in exc.messages:
+                        messages.error(request, err)
+                else:
+                    examen.save()
+                    messages.success(
+                        request,
+                        f"Examen «{examen.titulo}» creado. Ahora puedes agregar preguntas.",
+                    )
+                    return redirect("panel_editar_examen", examen_id=examen.id)
+
+        elif action == "eliminar_examen":
+            examen_id = (request.POST.get("examen_id") or "").strip()
+            if examen_id.isdigit():
+                examen = get_object_or_404(
+                    Examen,
+                    Q(curso=curso) | Q(modulo__curso=curso),
+                    id=int(examen_id),
+                )
+                nombre = examen.titulo
+                examen.delete()
+                messages.success(request, f"Examen «{nombre}» eliminado.")
+
         return redirect("panel_curso_detalle", curso_id=curso.id)
 
     modulos = list(
@@ -798,6 +855,229 @@ def panel_editar_leccion_view(request, leccion_id: int):
             "modulos_curso": list(curso.modulos.order_by("orden", "id")),
             "tipos_leccion": Leccion.Tipo.choices,
             "preview_ctx": preparar_contexto_leccion(leccion),
+        },
+    )
+
+
+def _parsear_opciones_pregunta(
+    tipo: str, post_data
+) -> tuple[list[tuple[str, bool]], str | None]:
+    """Valida y extrae pares (texto, es_correcta) desde el formulario de pregunta."""
+    if tipo == Pregunta.Tipo.VERDADERO_FALSO:
+        respuesta_vf = (post_data.get("respuesta_vf") or "V").strip().upper()
+        if respuesta_vf not in ("V", "F"):
+            return [], "Selecciona si la respuesta correcta es Verdadero o Falso."
+        return [
+            ("Verdadero", respuesta_vf == "V"),
+            ("Falso", respuesta_vf == "F"),
+        ], None
+
+    if tipo not in (Pregunta.Tipo.OPCION_UNICA, Pregunta.Tipo.OPCION_MULTIPLE):
+        return [], "El tipo de pregunta seleccionado no es válido."
+
+    correctas_set = {str(v).strip() for v in post_data.getlist("opcion_correcta")}
+    opciones: list[tuple[str, bool]] = []
+    for idx in range(1, 7):
+        texto = (post_data.get(f"opcion_texto_{idx}") or "").strip()[:600]
+        if texto:
+            opciones.append((texto, str(idx) in correctas_set))
+
+    if len(opciones) < 2:
+        return [], "Debes ingresar al menos 2 opciones de respuesta."
+
+    num_correctas = sum(1 for _, ok in opciones if ok)
+    if num_correctas < 1:
+        return [], "Marca al menos una opción como respuesta correcta."
+    if tipo == Pregunta.Tipo.OPCION_UNICA and num_correctas != 1:
+        return [], "Las preguntas de opción única deben tener exactamente 1 respuesta correcta."
+
+    return opciones, None
+
+
+def _sincronizar_opciones_pregunta(
+    pregunta: Pregunta, opciones: list[tuple[str, bool]]
+) -> None:
+    """Actualiza opciones existentes por posición antes de crear o borrar sobrantes."""
+    existentes = list(pregunta.opciones.order_by("id"))
+    for opt, (texto, es_correcta) in zip(existentes, opciones):
+        if opt.texto != texto or opt.es_correcta != es_correcta:
+            opt.texto = texto
+            opt.es_correcta = es_correcta
+            opt.save(update_fields=["texto", "es_correcta"])
+
+    if len(opciones) > len(existentes):
+        for texto, es_correcta in opciones[len(existentes) :]:
+            OpcionRespuesta.objects.create(
+                pregunta=pregunta, texto=texto, es_correcta=es_correcta
+            )
+    elif len(existentes) > len(opciones):
+        ids_borrar = [opt.id for opt in existentes[len(opciones) :]]
+        OpcionRespuesta.objects.filter(id__in=ids_borrar).delete()
+
+
+@login_required
+def panel_editar_examen_view(request, examen_id: int):
+    """Editor administrativo de exámenes, preguntas y opciones de respuesta."""
+    if not _es_admin_o_instructor(request.user):
+        return HttpResponseForbidden(
+            "No tienes permisos para editar exámenes."
+        )
+
+    examen = get_object_or_404(
+        Examen.objects.select_related("curso", "modulo", "modulo__curso"),
+        id=examen_id,
+    )
+    curso = examen.curso or examen.modulo.curso
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+
+        if action == "actualizar_examen":
+            titulo = (request.POST.get("titulo") or "").strip()[:255]
+            if not titulo:
+                messages.error(request, "El título del examen es obligatorio.")
+            else:
+                examen.titulo = titulo
+                examen.descripcion = (request.POST.get("descripcion") or "").strip()
+                examen.puntaje_minimo_aprobacion = _entero_no_negativo(
+                    request.POST.get("puntaje_minimo_aprobacion"), 70
+                )
+                examen.max_intentos = max(
+                    1, _entero_no_negativo(request.POST.get("max_intentos"), 3)
+                )
+                tiempo_raw = (request.POST.get("tiempo_limite_minutos") or "").strip()
+                examen.tiempo_limite_minutos = (
+                    int(tiempo_raw)
+                    if tiempo_raw.isdigit() and int(tiempo_raw) > 0
+                    else None
+                )
+                try:
+                    examen.full_clean()
+                except ValidationError as exc:
+                    for err in exc.messages:
+                        messages.error(request, err)
+                else:
+                    examen.save()
+                    messages.success(request, "Configuración del examen actualizada.")
+
+        elif action == "agregar_pregunta":
+            texto = (request.POST.get("texto") or "").strip()
+            tipo = (request.POST.get("tipo") or Pregunta.Tipo.OPCION_UNICA).strip()
+            puntos = max(1, _entero_no_negativo(request.POST.get("puntos"), 1))
+            orden_raw = (request.POST.get("orden") or "").strip()
+
+            if not texto:
+                messages.error(request, "El enunciado de la pregunta es obligatorio.")
+            else:
+                opciones, err = _parsear_opciones_pregunta(tipo, request.POST)
+                if err:
+                    messages.error(request, err)
+                else:
+                    if orden_raw.isdigit():
+                        orden = int(orden_raw)
+                    else:
+                        ultima = examen.preguntas.order_by("-orden", "-id").first()
+                        orden = (ultima.orden + 1) if ultima else 1
+
+                    with transaction.atomic():
+                        pregunta = Pregunta.objects.create(
+                            examen=examen,
+                            texto=texto,
+                            tipo=tipo,
+                            puntos=puntos,
+                            orden=orden,
+                        )
+                        for opt_texto, es_correcta in opciones:
+                            OpcionRespuesta.objects.create(
+                                pregunta=pregunta,
+                                texto=opt_texto,
+                                es_correcta=es_correcta,
+                            )
+                    messages.success(request, "Pregunta agregada al examen.")
+
+        elif action == "editar_pregunta":
+            pregunta_id = (request.POST.get("pregunta_id") or "").strip()
+            if pregunta_id.isdigit():
+                pregunta = get_object_or_404(
+                    Pregunta, id=int(pregunta_id), examen=examen
+                )
+                texto = (request.POST.get("texto") or "").strip()
+                tipo = (request.POST.get("tipo") or pregunta.tipo).strip()
+                puntos = max(
+                    1, _entero_no_negativo(request.POST.get("puntos"), pregunta.puntos)
+                )
+                orden_raw = (request.POST.get("orden") or "").strip()
+                if not texto:
+                    messages.error(request, "El enunciado de la pregunta no puede quedar vacío.")
+                else:
+                    opciones, err = _parsear_opciones_pregunta(tipo, request.POST)
+                    if err:
+                        messages.error(request, err)
+                    else:
+                        with transaction.atomic():
+                            pregunta.texto = texto
+                            pregunta.tipo = tipo
+                            pregunta.puntos = puntos
+                            if orden_raw.isdigit():
+                                pregunta.orden = int(orden_raw)
+                            pregunta.save()
+                            _sincronizar_opciones_pregunta(pregunta, opciones)
+                        messages.success(request, "Pregunta actualizada correctamente.")
+
+        elif action == "mover_pregunta":
+            pregunta_id = (request.POST.get("pregunta_id") or "").strip()
+            direccion = (request.POST.get("direccion") or "").strip()
+            if pregunta_id.isdigit():
+                preguntas = list(examen.preguntas.order_by("orden", "id"))
+                if _reordenar_en_lista(preguntas, int(pregunta_id), direccion):
+                    messages.success(request, "Orden de preguntas actualizado.")
+
+        elif action == "eliminar_pregunta":
+            pregunta_id = (request.POST.get("pregunta_id") or "").strip()
+            if pregunta_id.isdigit():
+                pregunta = get_object_or_404(
+                    Pregunta, id=int(pregunta_id), examen=examen
+                )
+                pregunta.delete()
+                messages.success(request, "Pregunta eliminada del examen.")
+
+        return redirect("panel_editar_examen", examen_id=examen.id)
+
+    preguntas_data = []
+    for pregunta in examen.preguntas.prefetch_related("opciones").order_by("orden", "id"):
+        opciones_lista = list(pregunta.opciones.order_by("id"))
+        respuesta_vf = "V"
+        if pregunta.tipo == Pregunta.Tipo.VERDADERO_FALSO:
+            for opt in opciones_lista:
+                if opt.es_correcta and opt.texto.strip().lower().startswith("f"):
+                    respuesta_vf = "F"
+                    break
+        opciones_slots = []
+        for idx in range(1, 5):
+            if idx <= len(opciones_lista):
+                opt = opciones_lista[idx - 1]
+                opciones_slots.append(
+                    {"num": idx, "texto": opt.texto, "es_correcta": opt.es_correcta}
+                )
+            else:
+                opciones_slots.append({"num": idx, "texto": "", "es_correcta": False})
+        preguntas_data.append(
+            {
+                "pregunta": pregunta,
+                "opciones": opciones_lista,
+                "opciones_slots": opciones_slots,
+                "respuesta_vf": respuesta_vf,
+            }
+        )
+
+    return render(
+        request,
+        "admin_panel/examen_detalle.html",
+        {
+            "examen": examen,
+            "curso": curso,
+            "preguntas_data": preguntas_data,
+            "tipos_pregunta": Pregunta.Tipo.choices,
         },
     )
 
