@@ -4,13 +4,17 @@ from datetime import date
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Avg, Count, Q, Sum
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from courses.models import AsignacionCurso, Curso, ProgresoLeccion
-from courses.services.asignaciones import recalcular_asignaciones_usuario
+from courses.models import AsignacionCurso, Curso, Modulo, ProgresoLeccion
+from courses.services.asignaciones import (
+    recalcular_asignaciones_curso,
+    recalcular_asignaciones_usuario,
+)
 from courses.services.progreso import calcular_progreso_curso
 from quizzes.models import Examen, IntentoExamen
 from quizzes.services.evaluacion import obtener_estado_examen_usuario
@@ -407,15 +411,265 @@ def reportes_admin_view(request):
     )
 
 
+def _entero_no_negativo(valor: str | None, default: int = 0) -> int:
+    texto = (valor or "").strip()
+    if texto.isdigit():
+        return int(texto)
+    return default
+
+
+def _ids_validos(post_data, campo: str) -> list[int]:
+    return [int(v) for v in post_data.getlist(campo) if str(v).strip().isdigit()]
+
+
+def _reordenar_en_lista(items: list, objetivo_id: int, direccion: str) -> bool:
+    """Intercambia un elemento con su vecino normalizando órdenes 1..N."""
+    idx = next((i for i, item in enumerate(items) if item.id == objetivo_id), None)
+    if idx is None:
+        return False
+    if direccion == "subir" and idx > 0:
+        items[idx - 1], items[idx] = items[idx], items[idx - 1]
+    elif direccion == "bajar" and idx < len(items) - 1:
+        items[idx], items[idx + 1] = items[idx + 1], items[idx]
+    else:
+        return False
+
+    with transaction.atomic():
+        for pos, item in enumerate(items, start=1):
+            if item.orden != pos:
+                item.orden = pos
+                item.save(update_fields=["orden"])
+    return True
+
+
+def _guardar_datos_curso(curso: Curso, request, es_creacion: bool = False) -> None:
+    """Aplica título, descripción, audiencia, estado y recalcula asignaciones si aplica."""
+    curso.titulo = (request.POST.get("titulo") or "").strip()[:250]
+    curso.descripcion = (request.POST.get("descripcion") or "").strip()
+    curso.tiempo_estimado_minutos = _entero_no_negativo(
+        request.POST.get("tiempo_estimado_minutos"), 0
+    )
+    curso.es_obligatorio = request.POST.get("es_obligatorio") in ("on", "true", "1")
+
+    estado_solicitado = (request.POST.get("estado") or "").strip()
+    if estado_solicitado in Curso.Estado.values:
+        curso.estado = estado_solicitado
+    elif es_creacion:
+        curso.estado = Curso.Estado.BORRADOR
+
+    portada = request.FILES.get("portada")
+    if portada:
+        curso.portada = portada
+
+    with transaction.atomic():
+        curso.save()
+        unidades_ids = _ids_validos(request.POST, "unidades_objetivo")
+        paises_ids = _ids_validos(request.POST, "paises_objetivo")
+        curso.unidades_objetivo.set(Unidad.objects.filter(id__in=unidades_ids))
+        curso.paises_objetivo.set(Pais.objects.filter(id__in=paises_ids))
+
+    if curso.estado == Curso.Estado.PUBLICADO and curso.es_obligatorio:
+        recalcular_asignaciones_curso(curso)
+
+
 @login_required
 def subir_recurso_view(request):
+    """Gestión administrativa de cursos: listado, creación y publicación rápida."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden("No tienes permisos para acceder a esta sección.")
-    messages.info(
-        request,
-        "La vista visual de 'Gestión de Cursos' se habilitará en el Día 21. Mientras tanto puedes gestionarlo desde Django Admin.",
+        return HttpResponseForbidden(
+            "No tienes permisos para acceder a la gestión de cursos."
+        )
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "crear_curso").strip()
+
+        if action == "crear_curso":
+            titulo = (request.POST.get("titulo") or "").strip()
+            if not titulo:
+                messages.error(request, "El título del curso es obligatorio.")
+                return redirect("subir_recurso")
+
+            curso = Curso()
+            _guardar_datos_curso(curso, request, es_creacion=True)
+            messages.success(
+                request, f"Curso «{curso.titulo}» creado correctamente."
+            )
+            return redirect("panel_curso_detalle", curso_id=curso.id)
+
+        if action == "cambiar_estado_curso":
+            curso_id = (request.POST.get("curso_id") or "").strip()
+            nuevo_estado = (request.POST.get("estado") or "").strip()
+            if not curso_id.isdigit() or nuevo_estado not in Curso.Estado.values:
+                messages.error(request, "No se pudo actualizar el estado del curso.")
+                return redirect("subir_recurso")
+
+            curso = get_object_or_404(Curso, id=int(curso_id))
+            curso.estado = nuevo_estado
+            curso.save(update_fields=["estado", "fecha_actualizacion"])
+            if curso.estado == Curso.Estado.PUBLICADO and curso.es_obligatorio:
+                res = recalcular_asignaciones_curso(curso)
+                messages.success(
+                    request,
+                    f"Curso «{curso.titulo}» publicado (nuevas asignaciones: {res['creadas']}).",
+                )
+            else:
+                messages.success(
+                    request,
+                    f"Estado de «{curso.titulo}» actualizado a {curso.get_estado_display()}.",
+                )
+            return redirect("subir_recurso")
+
+        return redirect("subir_recurso")
+
+    q = (request.GET.get("q") or "").strip()
+    filtro_estado = (request.GET.get("estado") or "").strip()
+
+    cursos_qs = (
+        Curso.objects.annotate(
+            total_modulos=Count("modulos", distinct=True),
+            total_lecciones=Count("modulos__lecciones", distinct=True),
+            total_examenes_curso=Count("examenes", distinct=True),
+            total_examenes_modulo=Count("modulos__examenes", distinct=True),
+        )
+        .prefetch_related("unidades_objetivo", "paises_objetivo")
+        .order_by("-fecha_actualizacion", "id")
     )
-    return redirect("/admin/")
+    if q:
+        cursos_qs = cursos_qs.filter(Q(titulo__icontains=q) | Q(descripcion__icontains=q))
+    if filtro_estado in Curso.Estado.values:
+        cursos_qs = cursos_qs.filter(estado=filtro_estado)
+
+    cursos = list(cursos_qs)
+    for c in cursos:
+        c.total_examenes = c.total_examenes_curso + c.total_examenes_modulo
+
+    return render(
+        request,
+        "subir_recurso.html",
+        {
+            "cursos": cursos,
+            "unidades": list(Unidad.objects.order_by("nombre")),
+            "paises": list(Pais.objects.order_by("nombre")),
+            "estados": Curso.Estado.choices,
+            "filtro_q": q,
+            "filtro_estado": filtro_estado,
+            "total_publicados": Curso.objects.filter(estado=Curso.Estado.PUBLICADO).count(),
+            "total_borradores": Curso.objects.filter(estado=Curso.Estado.BORRADOR).count(),
+        },
+    )
+
+
+@login_required
+def panel_curso_detalle_view(request, curso_id: int):
+    """Editor administrativo de la estructura de un curso y sus módulos."""
+    if not _es_admin_o_instructor(request.user):
+        return HttpResponseForbidden(
+            "No tienes permisos para editar la estructura de cursos."
+        )
+
+    curso = get_object_or_404(Curso, id=curso_id)
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+
+        if action == "actualizar_curso":
+            titulo = (request.POST.get("titulo") or "").strip()
+            if not titulo:
+                messages.error(request, "El título del curso no puede quedar vacío.")
+            else:
+                _guardar_datos_curso(curso, request, es_creacion=False)
+                messages.success(request, "Datos del curso actualizados correctamente.")
+
+        elif action == "cambiar_estado_curso":
+            nuevo_estado = (request.POST.get("estado") or "").strip()
+            if nuevo_estado in Curso.Estado.values:
+                curso.estado = nuevo_estado
+                curso.save(update_fields=["estado", "fecha_actualizacion"])
+                if curso.estado == Curso.Estado.PUBLICADO and curso.es_obligatorio:
+                    res = recalcular_asignaciones_curso(curso)
+                    messages.success(
+                        request,
+                        f"Curso publicado. Asignaciones nuevas creadas: {res['creadas']}.",
+                    )
+                else:
+                    messages.success(
+                        request,
+                        f"Estado cambiado a {curso.get_estado_display()}.",
+                    )
+
+        elif action == "crear_modulo":
+            titulo = (request.POST.get("titulo") or "").strip()[:255]
+            descripcion = (request.POST.get("descripcion") or "").strip()
+            orden_raw = (request.POST.get("orden") or "").strip()
+            if not titulo:
+                messages.error(request, "El título del módulo es obligatorio.")
+            else:
+                if orden_raw.isdigit():
+                    orden = int(orden_raw)
+                else:
+                    ultimo = curso.modulos.order_by("-orden", "-id").first()
+                    orden = (ultimo.orden + 1) if ultimo else 1
+                Modulo.objects.create(
+                    curso=curso, titulo=titulo, descripcion=descripcion, orden=orden
+                )
+                messages.success(request, f"Módulo «{titulo}» agregado al curso.")
+
+        elif action == "editar_modulo":
+            modulo_id = (request.POST.get("modulo_id") or "").strip()
+            modulo = get_object_or_404(Modulo, id=int(modulo_id), curso=curso) if modulo_id.isdigit() else None
+            titulo = (request.POST.get("titulo") or "").strip()[:255]
+            if modulo is None or not titulo:
+                messages.error(request, "Indica un título válido para el módulo.")
+            else:
+                modulo.titulo = titulo
+                modulo.descripcion = (request.POST.get("descripcion") or "").strip()
+                orden_raw = (request.POST.get("orden") or "").strip()
+                if orden_raw.isdigit():
+                    modulo.orden = int(orden_raw)
+                modulo.save()
+                messages.success(request, f"Módulo «{modulo.titulo}» actualizado.")
+
+        elif action == "mover_modulo":
+            modulo_id = (request.POST.get("modulo_id") or "").strip()
+            direccion = (request.POST.get("direccion") or "").strip()
+            if modulo_id.isdigit():
+                modulos = list(curso.modulos.order_by("orden", "id"))
+                if _reordenar_en_lista(modulos, int(modulo_id), direccion):
+                    messages.success(request, "Orden de módulos actualizado.")
+
+        elif action == "eliminar_modulo":
+            modulo_id = (request.POST.get("modulo_id") or "").strip()
+            if modulo_id.isdigit():
+                modulo = get_object_or_404(Modulo, id=int(modulo_id), curso=curso)
+                nombre = modulo.titulo
+                modulo.delete()
+                messages.success(request, f"Módulo «{nombre}» eliminado.")
+
+        return redirect("panel_curso_detalle", curso_id=curso.id)
+
+    modulos = list(
+        curso.modulos.prefetch_related("lecciones", "examenes").order_by("orden", "id")
+    )
+    examenes_curso = list(curso.examenes.order_by("id"))
+
+    return render(
+        request,
+        "admin_panel/curso_estructura.html",
+        {
+            "curso": curso,
+            "modulos": modulos,
+            "examenes_curso": examenes_curso,
+            "unidades": list(Unidad.objects.order_by("nombre")),
+            "paises": list(Pais.objects.order_by("nombre")),
+            "estados": Curso.Estado.choices,
+            "unidades_seleccionadas": set(
+                curso.unidades_objetivo.values_list("id", flat=True)
+            ),
+            "paises_seleccionados": set(
+                curso.paises_objetivo.values_list("id", flat=True)
+            ),
+        },
+    )
 
 
 @login_required

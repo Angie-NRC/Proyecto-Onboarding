@@ -94,7 +94,7 @@
           <span>Reportes</span>
         </a>
 
-        <a href="{% url 'subir_recurso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'subir_recurso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <a href="{% url 'subir_recurso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'subir_recurso' or request.resolver_match.url_name == 'gestion_cursos' or request.resolver_match.url_name == 'panel_curso_detalle' or request.resolver_match.url_name == 'panel_editar_leccion' or request.resolver_match.url_name == 'panel_editar_examen' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
           <span class="material-symbols-outlined text-[22px]">folder_open</span>
           <span>Gestión de Cursos</span>
         </a>

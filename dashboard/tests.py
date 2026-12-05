@@ -190,3 +190,115 @@ class DashboardViewsTests(TestCase):
         )
         self.assertFalse(MapeoUnidadAzure.objects.filter(id=mapeo_u.id).exists())
         self.assertFalse(MapeoPaisAzure.objects.filter(id=mapeo_p.id).exists())
+
+
+class PanelCursosModulosTests(TestCase):
+    def setUp(self):
+        self.pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.unidad = Unidad.objects.create(nombre="Operaciones")
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_mod",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+            unidad=self.unidad,
+            pais=self.pais,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_mod",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+
+    def test_empleado_bloqueado_en_panel_cursos_y_modulos(self):
+        curso = Curso.objects.create(titulo="Curso Base", estado=Curso.Estado.BORRADOR)
+        self.client.force_login(self.empleado)
+        self.assertEqual(self.client.get(reverse("subir_recurso")).status_code, 403)
+        self.assertEqual(
+            self.client.get(reverse("panel_curso_detalle", args=[curso.id])).status_code,
+            403,
+        )
+
+    def test_crear_editar_reordenar_modulos_y_publicar_curso_con_asignacion(self):
+        self.client.force_login(self.instructor)
+
+        resp_crear = self.client.post(
+            reverse("subir_recurso"),
+            {
+                "action": "crear_curso",
+                "titulo": "Inducción Logística",
+                "descripcion": "Ruta base del área",
+                "tiempo_estimado_minutos": "45",
+                "estado": Curso.Estado.BORRADOR,
+                "es_obligatorio": "on",
+                "unidades_objetivo": [str(self.unidad.id)],
+                "paises_objetivo": [str(self.pais.id)],
+            },
+        )
+        curso = Curso.objects.get(titulo="Inducción Logística")
+        self.assertRedirects(
+            resp_crear, reverse("panel_curso_detalle", args=[curso.id])
+        )
+        self.assertEqual(curso.estado, Curso.Estado.BORRADOR)
+        self.assertFalse(
+            AsignacionCurso.objects.filter(usuario=self.empleado, curso=curso).exists()
+        )
+
+        # Crear dos módulos en el curso
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "crear_modulo", "titulo": "Módulo Inicial", "descripcion": "Desc 1"},
+        )
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "crear_modulo", "titulo": "Módulo Avanzado", "descripcion": "Desc 2"},
+        )
+        m1 = Modulo.objects.get(curso=curso, titulo="Módulo Inicial")
+        m2 = Modulo.objects.get(curso=curso, titulo="Módulo Avanzado")
+        self.assertLess(m1.orden, m2.orden)
+
+        # Subir Módulo Avanzado y editar Módulo Inicial
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "mover_modulo", "modulo_id": m2.id, "direccion": "subir"},
+        )
+        m1.refresh_from_db()
+        m2.refresh_from_db()
+        self.assertLess(m2.orden, m1.orden)
+
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {
+                "action": "editar_modulo",
+                "modulo_id": m1.id,
+                "titulo": "Módulo Fundamentos",
+                "descripcion": "Actualizada",
+                "orden": str(m1.orden),
+            },
+        )
+        m1.refresh_from_db()
+        self.assertEqual(m1.titulo, "Módulo Fundamentos")
+
+        # Publicar curso dispara asignación automática al empleado objetivo
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "cambiar_estado_curso", "estado": Curso.Estado.PUBLICADO},
+        )
+        curso.refresh_from_db()
+        self.assertEqual(curso.estado, Curso.Estado.PUBLICADO)
+        self.assertTrue(
+            AsignacionCurso.objects.filter(usuario=self.empleado, curso=curso).exists()
+        )
+
+        # Eliminar segundo módulo
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "eliminar_modulo", "modulo_id": m2.id},
+        )
+        self.assertFalse(Modulo.objects.filter(id=m2.id).exists())
+
+        # Listado filtra por estado y búsqueda
+        resp_list = self.client.get(
+            reverse("subir_recurso"), {"q": "Logística", "estado": Curso.Estado.PUBLICADO}
+        )
+        self.assertEqual(resp_list.status_code, 200)
+        self.assertContains(resp_list, "Inducción Logística")

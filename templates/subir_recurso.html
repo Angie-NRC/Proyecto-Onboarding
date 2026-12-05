@@ -1,175 +1,280 @@
 {% extends 'base.html' %}
 
-{% block title %}Subir Recurso - NRC Training Portal{% endblock %}
-{% block header_title %}NRC Training Portal{% endblock %}
+{% block title %}Gestión de Cursos - NRC Training Portal{% endblock %}
+{% block header_title %}Gestión de Cursos y Contenidos{% endblock %}
 
 {% block content %}
 <div class="max-w-[1200px] mx-auto w-full flex flex-col gap-8 pb-16">
-  <!-- Encabezado de página -->
+  <!-- Encabezado y resumen -->
   <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-surface-variant pb-6">
     <div>
       <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface tracking-tight mb-1">
-        Subir Nuevo Recurso de Formación
+        Gestión de Cursos y Estructura
       </h2>
       <p class="text-sm text-on-surface-variant">
-        Añade materiales didácticos, lecciones en video y módulos de evaluación al repositorio institucional de NRC.
+        Crea rutas de inducción, organiza sus módulos y define qué unidades o países deben completarlas.
       </p>
     </div>
-    <div class="flex items-center gap-3">
-      <button type="button" class="px-4 py-2 border border-surface-variant rounded-xl text-sm font-semibold text-on-surface-variant hover:bg-surface-variant transition-colors">
-        Guardar Borrador
-      </button>
-      <button type="submit" form="uploadForm" class="px-5 py-2 bg-primary hover:bg-primary-container text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center gap-2">
-        <span class="material-symbols-outlined text-[18px]">publish</span>
-        Publicar Recurso
-      </button>
+    <div class="flex flex-wrap items-center gap-3 text-xs font-semibold">
+      <span class="px-3 py-1.5 rounded-full bg-green-100 text-green-800">
+        Publicados: {{ total_publicados }}
+      </span>
+      <span class="px-3 py-1.5 rounded-full bg-amber-100 text-amber-800">
+        Borradores: {{ total_borradores }}
+      </span>
     </div>
   </div>
 
-  <form id="uploadForm" method="POST" action="{% url 'subir_recurso' %}" enctype="multipart/form-data" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-    {% csrf_token %}
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <!-- Listado y filtros de cursos existentes (7 Cols) -->
+    <div class="lg:col-span-7 flex flex-col gap-5">
+      <form method="GET" action="{% url 'subir_recurso' %}" class="bg-surface-container-lowest rounded-2xl p-4 border border-surface-variant shadow-xs flex flex-col sm:flex-row gap-3">
+        <input
+          type="text"
+          name="q"
+          value="{{ filtro_q }}"
+          placeholder="Buscar curso por título o descripción..."
+          class="flex-1 bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2 text-sm text-on-surface focus:outline-none focus:border-primary"
+        />
+        <select
+          name="estado"
+          class="bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface focus:outline-none focus:border-primary"
+        >
+          <option value="">Todos los estados</option>
+          {% for codigo, etiqueta in estados %}
+            <option value="{{ codigo }}" {% if filtro_estado == codigo %}selected{% endif %}>{{ etiqueta }}</option>
+          {% endfor %}
+        </select>
+        <button type="submit" class="px-4 py-2 bg-on-surface text-white rounded-xl text-xs font-bold hover:opacity-90 transition-opacity">
+          Filtrar
+        </button>
+      </form>
 
-    <!-- Columna Izquierda: Información del recurso (7 Cols) -->
-    <div class="lg:col-span-7 flex flex-col gap-6">
-      <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs flex flex-col gap-5">
-        <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3 flex items-center gap-2">
-          <span class="material-symbols-outlined text-primary text-[20px]">edit_note</span>
-          Detalles del Recurso
-        </h3>
+      <div class="flex flex-col gap-4">
+        {% for curso in cursos %}
+          <article class="bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant shadow-xs flex flex-col gap-4">
+            <div class="flex flex-col sm:flex-row justify-between items-start gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if curso.estado == 'PUBLICADO' %}bg-green-100 text-green-800{% elif curso.estado == 'BORRADOR' %}bg-amber-100 text-amber-800{% else %}bg-gray-200 text-gray-700{% endif %}">
+                    {{ curso.get_estado_display }}
+                  </span>
+                  {% if curso.es_obligatorio %}
+                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary-fixed text-primary">
+                      Obligatorio
+                    </span>
+                  {% else %}
+                    <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant">
+                      Optativo
+                    </span>
+                  {% endif %}
+                </div>
+                <h3 class="font-headline font-bold text-lg text-on-surface">
+                  {{ curso.titulo }}
+                </h3>
+                {% if curso.descripcion %}
+                  <p class="text-xs text-on-surface-variant mt-1 line-clamp-2">{{ curso.descripcion }}</p>
+                {% endif %}
+              </div>
+              <a
+                href="{% url 'panel_curso_detalle' curso.id %}"
+                class="shrink-0 px-3.5 py-2 bg-primary hover:bg-primary-container text-white rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5"
+              >
+                <span class="material-symbols-outlined text-[16px]">tune</span>
+                Gestionar estructura
+              </a>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-4 text-xs text-on-surface-variant pt-3 border-t border-surface-variant">
+              <span class="flex items-center gap-1">
+                <span class="material-symbols-outlined text-[16px]">view_module</span>
+                {{ curso.total_modulos }} módulo(s)
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="material-symbols-outlined text-[16px]">menu_book</span>
+                {{ curso.total_lecciones }} lección(es)
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="material-symbols-outlined text-[16px]">quiz</span>
+                {{ curso.total_examenes }} examen(es)
+              </span>
+              <span class="flex items-center gap-1">
+                <span class="material-symbols-outlined text-[16px]">schedule</span>
+                {{ curso.tiempo_estimado_minutos }} min
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+              <div class="text-[11px] text-on-surface-variant">
+                {% if curso.unidades_objetivo.all %}
+                  Unidades:
+                  {% for u in curso.unidades_objetivo.all %}{{ u.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  Todas las unidades
+                {% endif %}
+                ·
+                {% if curso.paises_objetivo.all %}
+                  Países:
+                  {% for p in curso.paises_objetivo.all %}{{ p.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                {% else %}
+                  Todos los países
+                {% endif %}
+              </div>
+
+              <div class="flex items-center gap-2">
+                <a href="{% url 'courses:curso_detalle' curso.id %}" class="text-xs font-semibold text-tertiary hover:underline">
+                  Vista previa
+                </a>
+                {% if curso.estado != 'PUBLICADO' %}
+                  <form method="POST" action="{% url 'subir_recurso' %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="cambiar_estado_curso" />
+                    <input type="hidden" name="curso_id" value="{{ curso.id }}" />
+                    <input type="hidden" name="estado" value="PUBLICADO" />
+                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-green-600 text-white text-[11px] font-bold hover:bg-green-700">
+                      Publicar
+                    </button>
+                  </form>
+                {% else %}
+                  <form method="POST" action="{% url 'subir_recurso' %}" class="inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="cambiar_estado_curso" />
+                    <input type="hidden" name="curso_id" value="{{ curso.id }}" />
+                    <input type="hidden" name="estado" value="BORRADOR" />
+                    <button type="submit" class="px-2.5 py-1 rounded-lg border border-surface-variant text-on-surface-variant text-[11px] font-semibold hover:bg-surface-container">
+                      Pasar a borrador
+                    </button>
+                  </form>
+                {% endif %}
+              </div>
+            </div>
+          </article>
+        {% empty %}
+          <div class="bg-surface-container-lowest rounded-2xl p-8 border border-surface-variant text-center text-sm text-on-surface-variant">
+            No se encontraron cursos con los filtros actuales. Crea el primero usando el formulario lateral.
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Formulario para crear nuevo curso (5 Cols) -->
+    <div class="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs">
+      <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3 mb-5 flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary text-[20px]">add_circle</span>
+        Crear Nuevo Curso
+      </h3>
+
+      <form method="POST" action="{% url 'subir_recurso' %}" enctype="multipart/form-data" class="flex flex-col gap-4">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="crear_curso" />
 
         <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-2">
-            Título del Módulo o Lección *
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Título del curso *
           </label>
           <input
             type="text"
-            name="title"
+            name="titulo"
             required
-            placeholder="ej. Protocolos de Evacuación Médica y Primeros Auxilios en Campo"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary"
+            placeholder="ej. Protocolo de Seguridad en Terreno"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2 text-sm text-on-surface focus:outline-none focus:border-primary"
           />
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-2">
-              Categoría
-            </label>
-            <select name="category" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary">
-              <option value="Seguridad y Protección">Seguridad y Protección</option>
-              <option value="Operaciones y Logística">Operaciones y Logística</option>
-              <option value="Principios Humanitarios">Principios Humanitarios</option>
-              <option value="Salud y Primeros Auxilios">Salud y Primeros Auxilios</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-2">
-              Nivel de Experiencia
-            </label>
-            <select name="level" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary">
-              <option value="Básico">Básico (Onboarding)</option>
-              <option value="Intermedio">Intermedio</option>
-              <option value="Avanzado">Avanzado (Alto Riesgo)</option>
-            </select>
-          </div>
-        </div>
-
         <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-2">
-            Descripción y Objetivos de Aprendizaje
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Descripción
           </label>
           <textarea
-            name="description"
-            rows="4"
-            placeholder="Describe las competencias que adquirirá el personal al completar este módulo..."
-            class="w-full bg-surface-container-low border border-surface-variant rounded-xl p-4 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary resize-none"
+            name="descripcion"
+            rows="3"
+            placeholder="Objetivos y alcance de la ruta de formación..."
+            class="w-full bg-surface-container-low border border-surface-variant rounded-xl p-3 text-sm text-on-surface focus:outline-none focus:border-primary resize-none"
           ></textarea>
         </div>
-      </div>
 
-      <!-- Zona de Carga de Medios -->
-      <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
-        <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3 flex items-center gap-2">
-          <span class="material-symbols-outlined text-primary text-[20px]">video_library</span>
-          Contenido Audiovisual o Documental
-        </h3>
-
-        <div class="border-2 border-dashed border-surface-variant rounded-2xl p-8 flex flex-col items-center justify-center text-center bg-surface-container-low/40 hover:bg-surface-container-low transition-colors cursor-pointer group">
-          <div class="w-14 h-14 bg-primary-fixed rounded-2xl flex items-center justify-center text-primary mb-3 group-hover:scale-105 transition-transform">
-            <span class="material-symbols-outlined text-[32px]">cloud_upload</span>
-          </div>
-          <div class="font-headline font-bold text-base text-on-surface mb-1">
-            Arrastra tu archivo de video o PDF aquí
-          </div>
-          <div class="text-xs text-on-surface-variant max-w-sm">
-            Soporta MP4, WebM o PDF interactivo (Máx. 500 MB). Se procesará automáticamente para streaming adaptativo seguro.
-          </div>
-          <input type="file" name="media_file" class="hidden" id="fileUploadInput" />
-          <button type="button" onclick="document.getElementById('fileUploadInput').click()" class="mt-4 px-4 py-2 bg-surface-container-high hover:bg-surface-variant text-on-surface text-xs font-bold rounded-lg transition-colors">
-            Seleccionar archivo
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Columna Derecha: Parámetros y Cuestionario (5 Cols) -->
-    <div class="lg:col-span-5 flex flex-col gap-6">
-      <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs flex flex-col gap-5">
-        <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3 flex items-center gap-2">
-          <span class="material-symbols-outlined text-primary text-[20px]">quiz</span>
-          Evaluación Asociada
-        </h3>
-
-        <div class="flex items-center justify-between p-3 bg-surface-container-low rounded-xl">
+        <div class="grid grid-cols-2 gap-3">
           <div>
-            <div class="text-sm font-bold text-on-surface">Requerir Cuestionario</div>
-            <div class="text-xs text-on-surface-variant">Exigir 80% mínimo para aprobar</div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+              Duración estimada (min)
+            </label>
+            <input
+              type="number"
+              name="tiempo_estimado_minutos"
+              min="0"
+              value="30"
+              class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface focus:outline-none focus:border-primary"
+            />
           </div>
-          <input type="checkbox" name="has_quiz" checked class="w-5 h-5 rounded text-primary focus:ring-primary" />
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+              Estado inicial
+            </label>
+            <select name="estado" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface focus:outline-none focus:border-primary">
+              <option value="BORRADOR" selected>Borrador</option>
+              <option value="PUBLICADO">Publicado</option>
+            </select>
+          </div>
         </div>
+
+        <label class="flex items-center gap-2.5 p-3 rounded-xl bg-surface-container-low text-sm font-medium text-on-surface cursor-pointer">
+          <input type="checkbox" name="es_obligatorio" class="rounded text-primary focus:ring-primary" />
+          <span>Es un curso de inducción obligatoria</span>
+        </label>
 
         <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-2">
-            Pregunta 1 de Evaluación
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Portada (opcional)
           </label>
           <input
-            type="text"
-            placeholder="ej. ¿Cuál es el canal primario de alerta ante un incidente armado?"
-            class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2 text-sm text-on-surface focus:outline-none focus:border-primary mb-3"
+            type="file"
+            name="portada"
+            accept="image/*"
+            class="w-full text-xs text-on-surface-variant file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-surface-container-high file:text-on-surface"
           />
-
-          <div class="flex flex-col gap-2 pl-2 border-l-2 border-primary-fixed">
-            <input type="text" placeholder="Opción A (Respuesta Correcta)" class="bg-green-50 border border-green-200 rounded-lg px-3 py-1.5 text-xs text-green-900 focus:outline-none" />
-            <input type="text" placeholder="Opción B" class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface focus:outline-none" />
-            <input type="text" placeholder="Opción C" class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface focus:outline-none" />
-          </div>
         </div>
 
-        <button type="button" class="w-full py-2.5 border border-dashed border-primary text-primary hover:bg-primary-fixed/20 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5">
-          <span class="material-symbols-outlined text-[16px]">add</span>
-          Agregar otra pregunta
-        </button>
-      </div>
+        {% if unidades %}
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+              Unidades objetivo (vacío = todas)
+            </label>
+            <div class="max-h-32 overflow-y-auto bg-surface-container-low border border-surface-variant rounded-xl p-2.5 flex flex-col gap-1.5">
+              {% for u in unidades %}
+                <label class="flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+                  <input type="checkbox" name="unidades_objetivo" value="{{ u.id }}" class="rounded text-primary focus:ring-primary" />
+                  <span>{{ u.nombre }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
 
-      <!-- Configuración de Publicación -->
-      <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
-        <h3 class="font-headline font-bold text-sm text-on-surface uppercase tracking-wider">
-          Audiencia Destinataria
-        </h3>
-        <label class="flex items-center gap-2.5 text-sm text-on-surface cursor-pointer">
-          <input type="checkbox" checked class="rounded text-primary focus:ring-primary" />
-          <span>Personal de Misión en Terreno (Field Ops)</span>
-        </label>
-        <label class="flex items-center gap-2.5 text-sm text-on-surface cursor-pointer">
-          <input type="checkbox" checked class="rounded text-primary focus:ring-primary" />
-          <span>Sede Central y Oficinas de País</span>
-        </label>
-        <label class="flex items-center gap-2.5 text-sm text-on-surface cursor-pointer">
-          <input type="checkbox" class="rounded text-primary focus:ring-primary" />
-          <span>Consultores y Personal Externo</span>
-        </label>
-      </div>
+        {% if paises %}
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+              Países objetivo (vacío = todos)
+            </label>
+            <div class="max-h-32 overflow-y-auto bg-surface-container-low border border-surface-variant rounded-xl p-2.5 flex flex-col gap-1.5">
+              {% for p in paises %}
+                <label class="flex items-center gap-2 text-xs text-on-surface cursor-pointer">
+                  <input type="checkbox" name="paises_objetivo" value="{{ p.id }}" class="rounded text-primary focus:ring-primary" />
+                  <span>{{ p.nombre }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        <button
+          type="submit"
+          class="w-full py-2.5 px-4 bg-primary hover:bg-primary-container text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center justify-center gap-2 mt-2"
+        >
+          <span class="material-symbols-outlined text-[18px]">save</span>
+          Crear Curso y Configurar Módulos
+        </button>
+      </form>
     </div>
-  </form>
+  </div>
 </div>
 {% endblock %}

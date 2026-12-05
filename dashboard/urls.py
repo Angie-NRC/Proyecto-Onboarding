@@ -8,6 +8,12 @@ urlpatterns = [
     path("mi-progreso/", views.mi_progreso_view, name="mi_progreso"),
     path("panel/reportes/", views.reportes_admin_view, name="reportes_admin"),
     path("panel/contenido/", views.subir_recurso_view, name="subir_recurso"),
+    path("panel/cursos/", views.subir_recurso_view, name="gestion_cursos"),
+    path(
+        "panel/cursos/<int:curso_id>/",
+        views.panel_curso_detalle_view,
+        name="panel_curso_detalle",
+    ),
     path("panel/usuarios/", views.gestion_usuarios_view, name="gestion_usuarios"),
     path("panel/usuarios/gestion/", views.gestion_usuarios_view, name="usuarios_admin"),
 ]
