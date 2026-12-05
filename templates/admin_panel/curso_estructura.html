@@ -261,8 +261,119 @@
               </form>
             </details>
 
+            <!-- Lecciones del módulo -->
+            <div class="flex flex-col gap-2 pt-2 border-t border-surface-variant">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Lecciones ({{ modulo.lecciones.all|length }})
+                </span>
+              </div>
+
+              {% for leccion in modulo.lecciones.all %}
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low border border-surface-variant">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0">
+                      {% if leccion.tipo == 'VIDEO' %}play_circle{% elif leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
+                    </span>
+                    <div class="min-w-0">
+                      <div class="text-sm font-semibold text-on-surface truncate">
+                        {{ leccion.orden }}. {{ leccion.titulo }}
+                      </div>
+                      <div class="text-[11px] text-on-surface-variant">
+                        {{ leccion.get_tipo_display }} · {{ leccion.duracion_minutos }} min
+                      </div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1 shrink-0">
+                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="mover_leccion" />
+                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                      <input type="hidden" name="direccion" value="subir" />
+                      <button type="submit" title="Subir lección" class="p-1 rounded-lg border border-surface-variant bg-white hover:bg-surface-container text-on-surface-variant">
+                        <span class="material-symbols-outlined text-[15px]">arrow_upward</span>
+                      </button>
+                    </form>
+                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="mover_leccion" />
+                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                      <input type="hidden" name="direccion" value="bajar" />
+                      <button type="submit" title="Bajar lección" class="p-1 rounded-lg border border-surface-variant bg-white hover:bg-surface-container text-on-surface-variant">
+                        <span class="material-symbols-outlined text-[15px]">arrow_downward</span>
+                      </button>
+                    </form>
+                    <a href="{% url 'courses:leccion_detalle' leccion.id %}" title="Ver lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-tertiary hover:bg-surface-container">
+                      Ver
+                    </a>
+                    <a href="{% url 'panel_editar_leccion' leccion.id %}" class="px-2.5 py-1 rounded-lg bg-on-surface text-white text-[11px] font-bold hover:opacity-90">
+                      Editar
+                    </a>
+                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="eliminar_leccion" />
+                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                      <button type="submit" title="Eliminar lección" class="p-1 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50">
+                        <span class="material-symbols-outlined text-[15px]">delete</span>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              {% empty %}
+                <p class="text-xs text-on-surface-variant italic">Aún no hay lecciones en este módulo.</p>
+              {% endfor %}
+
+              <!-- Formulario interactivo para agregar lección polimórfica -->
+              <details class="bg-surface-container-low rounded-xl p-3 border border-dashed border-surface-variant mt-1">
+                <summary class="text-xs font-bold text-primary cursor-pointer select-none flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">add_circle</span>
+                  Agregar lección (Video, Lectura o Documento PDF)
+                </summary>
+                <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-3 leccion-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="crear_leccion" />
+                  <input type="hidden" name="modulo_id" value="{{ modulo.id }}" />
+
+                  <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input type="text" name="titulo" required placeholder="Título de la lección *" class="sm:col-span-2 bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+                    <select name="tipo" class="tipo-leccion-select bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface">
+                      {% for codigo, etiqueta in tipos_leccion %}
+                        <option value="{{ codigo }}">{{ etiqueta }}</option>
+                      {% endfor %}
+                    </select>
+                    <input type="number" name="duracion_minutos" min="0" value="10" placeholder="Minutos" class="bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface" />
+                  </div>
+
+                  <div class="campo-video flex flex-col gap-2">
+                    <input type="url" name="video_url" placeholder="URL del video (YouTube, Vimeo, Loom o Google Drive)" class="bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+                    <label class="text-[11px] text-on-surface-variant">
+                      O sube un archivo de video (MP4/WebM):
+                      <input type="file" name="archivo_video" accept="video/*" class="block mt-1 text-xs" />
+                    </label>
+                  </div>
+
+                  <div class="campo-lectura hidden">
+                    <textarea name="contenido_texto" rows="4" placeholder="Contenido de lectura en formato Markdown (ej. ## Título, listas con -, **negrita**)..." class="w-full bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface"></textarea>
+                  </div>
+
+                  <div class="campo-documento hidden">
+                    <label class="text-[11px] text-on-surface-variant">
+                      Archivo de documento (PDF, DOCX, XLSX):
+                      <input type="file" name="archivo_documento" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" class="block mt-1 text-xs" />
+                    </label>
+                  </div>
+
+                  <div class="flex justify-end">
+                    <button type="submit" class="px-3.5 py-1.5 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary-container">
+                      Guardar lección
+                    </button>
+                  </div>
+                </form>
+              </details>
+            </div>
+
             <div class="text-xs text-on-surface-variant flex items-center justify-between pt-2 border-t border-surface-variant">
-              <span>{{ modulo.lecciones.all|length }} lección(es)</span>
               <span>{{ modulo.examenes.all|length }} examen(es)</span>
             </div>
           </section>
@@ -275,4 +386,29 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function actualizarCamposLeccion(form) {
+    const select = form.querySelector('.tipo-leccion-select');
+    if (!select) return;
+    const tipo = select.value;
+    const v = form.querySelector('.campo-video');
+    const l = form.querySelector('.campo-lectura');
+    const d = form.querySelector('.campo-documento');
+    if (v) v.classList.toggle('hidden', tipo !== 'VIDEO');
+    if (l) l.classList.toggle('hidden', tipo !== 'LECTURA');
+    if (d) d.classList.toggle('hidden', tipo !== 'DOCUMENTO');
+  }
+  document.querySelectorAll('.leccion-form').forEach(function (form) {
+    actualizarCamposLeccion(form);
+    const select = form.querySelector('.tipo-leccion-select');
+    if (select) {
+      select.addEventListener('change', function () {
+        actualizarCamposLeccion(form);
+      });
+    }
+  });
+</script>
 {% endblock %}

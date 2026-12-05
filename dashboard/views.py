@@ -3,6 +3,7 @@ from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Avg, Count, Q, Sum
@@ -10,11 +11,12 @@ from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-from courses.models import AsignacionCurso, Curso, Modulo, ProgresoLeccion
+from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from courses.services.asignaciones import (
     recalcular_asignaciones_curso,
     recalcular_asignaciones_usuario,
 )
+from courses.services.lecciones import preparar_contexto_leccion
 from courses.services.progreso import calcular_progreso_curso
 from quizzes.models import Examen, IntentoExamen
 from quizzes.services.evaluacion import obtener_estado_examen_usuario
@@ -559,9 +561,45 @@ def subir_recurso_view(request):
     )
 
 
+def _aplicar_campos_leccion_post(leccion: Leccion, request) -> list[str]:
+    """Aplica datos polimórficos de Leccion desde POST/FILES y devuelve errores de validación."""
+    titulo = (request.POST.get("titulo") or "").strip()[:255]
+    tipo = (request.POST.get("tipo") or leccion.tipo or Leccion.Tipo.VIDEO).strip()
+    if not titulo:
+        return ["El título de la lección es obligatorio."]
+    if tipo not in Leccion.Tipo.values:
+        return ["El tipo de lección seleccionado no es válido."]
+
+    leccion.titulo = titulo
+    leccion.tipo = tipo
+    leccion.duracion_minutos = _entero_no_negativo(
+        request.POST.get("duracion_minutos"), 0
+    )
+    leccion.video_url = (request.POST.get("video_url") or "").strip()[:500]
+    leccion.contenido_texto = request.POST.get("contenido_texto") or ""
+
+    if request.POST.get("limpiar_archivo_video") in ("on", "true", "1"):
+        leccion.archivo_video = None
+    if request.POST.get("limpiar_archivo_documento") in ("on", "true", "1"):
+        leccion.archivo_documento = None
+
+    archivo_video = request.FILES.get("archivo_video")
+    if archivo_video:
+        leccion.archivo_video = archivo_video
+    archivo_documento = request.FILES.get("archivo_documento")
+    if archivo_documento:
+        leccion.archivo_documento = archivo_documento
+
+    try:
+        leccion.full_clean()
+    except ValidationError as exc:
+        return list(exc.messages)
+    return []
+
+
 @login_required
 def panel_curso_detalle_view(request, curso_id: int):
-    """Editor administrativo de la estructura de un curso y sus módulos."""
+    """Editor administrativo de la estructura de un curso, módulos y lecciones."""
     if not _es_admin_o_instructor(request.user):
         return HttpResponseForbidden(
             "No tienes permisos para editar la estructura de cursos."
@@ -645,6 +683,51 @@ def panel_curso_detalle_view(request, curso_id: int):
                 modulo.delete()
                 messages.success(request, f"Módulo «{nombre}» eliminado.")
 
+        elif action == "crear_leccion":
+            modulo_id = (request.POST.get("modulo_id") or "").strip()
+            if not modulo_id.isdigit():
+                messages.error(request, "Selecciona un módulo válido para la lección.")
+            else:
+                modulo = get_object_or_404(Modulo, id=int(modulo_id), curso=curso)
+                orden_raw = (request.POST.get("orden") or "").strip()
+                if orden_raw.isdigit():
+                    orden = int(orden_raw)
+                else:
+                    ultima = modulo.lecciones.order_by("-orden", "-id").first()
+                    orden = (ultima.orden + 1) if ultima else 1
+                leccion = Leccion(modulo=modulo, orden=orden)
+                errores = _aplicar_campos_leccion_post(leccion, request)
+                if errores:
+                    for err in errores:
+                        messages.error(request, err)
+                else:
+                    leccion.save()
+                    messages.success(
+                        request,
+                        f"Lección «{leccion.titulo}» ({leccion.get_tipo_display()}) agregada al módulo.",
+                    )
+
+        elif action == "mover_leccion":
+            leccion_id = (request.POST.get("leccion_id") or "").strip()
+            direccion = (request.POST.get("direccion") or "").strip()
+            if leccion_id.isdigit():
+                leccion = get_object_or_404(
+                    Leccion, id=int(leccion_id), modulo__curso=curso
+                )
+                lecciones_mod = list(leccion.modulo.lecciones.order_by("orden", "id"))
+                if _reordenar_en_lista(lecciones_mod, leccion.id, direccion):
+                    messages.success(request, "Orden de lecciones actualizado.")
+
+        elif action == "eliminar_leccion":
+            leccion_id = (request.POST.get("leccion_id") or "").strip()
+            if leccion_id.isdigit():
+                leccion = get_object_or_404(
+                    Leccion, id=int(leccion_id), modulo__curso=curso
+                )
+                nombre = leccion.titulo
+                leccion.delete()
+                messages.success(request, f"Lección «{nombre}» eliminada.")
+
         return redirect("panel_curso_detalle", curso_id=curso.id)
 
     modulos = list(
@@ -659,6 +742,7 @@ def panel_curso_detalle_view(request, curso_id: int):
             "curso": curso,
             "modulos": modulos,
             "examenes_curso": examenes_curso,
+            "tipos_leccion": Leccion.Tipo.choices,
             "unidades": list(Unidad.objects.order_by("nombre")),
             "paises": list(Pais.objects.order_by("nombre")),
             "estados": Curso.Estado.choices,
@@ -668,6 +752,52 @@ def panel_curso_detalle_view(request, curso_id: int):
             "paises_seleccionados": set(
                 curso.paises_objetivo.values_list("id", flat=True)
             ),
+        },
+    )
+
+
+@login_required
+def panel_editar_leccion_view(request, leccion_id: int):
+    """Editor administrativo para modificar o convertir el tipo de una lección."""
+    if not _es_admin_o_instructor(request.user):
+        return HttpResponseForbidden(
+            "No tienes permisos para editar lecciones."
+        )
+
+    leccion = get_object_or_404(
+        Leccion.objects.select_related("modulo", "modulo__curso"), id=leccion_id
+    )
+    curso = leccion.modulo.curso
+
+    if request.method == "POST":
+        modulo_id = (request.POST.get("modulo_id") or "").strip()
+        if modulo_id.isdigit():
+            leccion.modulo = get_object_or_404(Modulo, id=int(modulo_id), curso=curso)
+        orden_raw = (request.POST.get("orden") or "").strip()
+        if orden_raw.isdigit():
+            leccion.orden = int(orden_raw)
+
+        errores = _aplicar_campos_leccion_post(leccion, request)
+        if errores:
+            for err in errores:
+                messages.error(request, err)
+        else:
+            leccion.save()
+            messages.success(
+                request,
+                f"Lección «{leccion.titulo}» guardada como {leccion.get_tipo_display()}.",
+            )
+        return redirect("panel_editar_leccion", leccion_id=leccion.id)
+
+    return render(
+        request,
+        "admin_panel/leccion_editar.html",
+        {
+            "leccion": leccion,
+            "curso": curso,
+            "modulos_curso": list(curso.modulos.order_by("orden", "id")),
+            "tipos_leccion": Leccion.Tipo.choices,
+            "preview_ctx": preparar_contexto_leccion(leccion),
         },
     )
 

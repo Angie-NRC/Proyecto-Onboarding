@@ -1,0 +1,173 @@
+{% extends 'base.html' %}
+
+{% block title %}Editar Lección: {{ leccion.titulo }} - NRC Training Portal{% endblock %}
+{% block header_title %}Editar Lección{% endblock %}
+
+{% block content %}
+<div class="max-w-[1100px] mx-auto w-full flex flex-col gap-6 pb-16">
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-surface-variant pb-4">
+    <div>
+      <a href="{% url 'panel_curso_detalle' curso.id %}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline mb-2">
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+        Volver a {{ curso.titulo }}
+      </a>
+      <h2 class="font-headline font-bold text-2xl text-on-surface">{{ leccion.titulo }}</h2>
+      <p class="text-xs text-on-surface-variant">
+        Tipo actual: {{ leccion.get_tipo_display }} · Módulo: {{ leccion.modulo.titulo }}
+      </p>
+    </div>
+    <a href="{% url 'courses:leccion_detalle' leccion.id %}" class="px-4 py-2 border border-surface-variant rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container flex items-center gap-1.5">
+      <span class="material-symbols-outlined text-[16px]">visibility</span>
+      Abrir en visor del colaborador
+    </a>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+    <!-- Formulario de edición / conversión polimórfica -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs">
+      <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3 mb-4">
+        Configuración y Contenido
+      </h3>
+
+      <form method="POST" action="{% url 'panel_editar_leccion' leccion.id %}" enctype="multipart/form-data" class="flex flex-col gap-4 leccion-form">
+        {% csrf_token %}
+
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Título *</label>
+          <input type="text" name="titulo" required value="{{ leccion.titulo }}" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2 text-sm text-on-surface" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Módulo</label>
+            <select name="modulo_id" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface">
+              {% for mod in modulos_curso %}
+                <option value="{{ mod.id }}" {% if mod.id == leccion.modulo_id %}selected{% endif %}>{{ mod.orden }}. {{ mod.titulo }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Orden</label>
+            <input type="number" name="orden" min="0" value="{{ leccion.orden }}" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Tipo de Lección</label>
+            <select name="tipo" class="tipo-leccion-select w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface">
+              {% for codigo, etiqueta in tipos_leccion %}
+                <option value="{{ codigo }}" {% if leccion.tipo == codigo %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Duración (min)</label>
+            <input type="number" name="duracion_minutos" min="0" value="{{ leccion.duracion_minutos }}" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm text-on-surface" />
+          </div>
+        </div>
+
+        <!-- Campos de VIDEO -->
+        <div class="campo-video flex flex-col gap-3 p-4 rounded-xl bg-surface-container-low border border-surface-variant">
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">URL del Video</label>
+            <input type="url" name="video_url" value="{{ leccion.video_url }}" placeholder="https://youtu.be/... o Vimeo / Loom / Drive" class="w-full bg-white border border-surface-variant rounded-lg px-3 py-2 text-sm text-on-surface" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Archivo de Video (opcional)</label>
+            {% if leccion.archivo_video %}
+              <p class="text-xs text-on-surface-variant mb-1">Actual: {{ leccion.archivo_video.name }}</p>
+              <label class="flex items-center gap-2 text-xs text-red-700 mb-2">
+                <input type="checkbox" name="limpiar_archivo_video" class="rounded" />
+                <span>Quitar archivo de video actual</span>
+              </label>
+            {% endif %}
+            <input type="file" name="archivo_video" accept="video/*" class="w-full text-xs" />
+          </div>
+        </div>
+
+        <!-- Campos de LECTURA -->
+        <div class="campo-lectura flex flex-col gap-2 p-4 rounded-xl bg-surface-container-low border border-surface-variant">
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider">Contenido Markdown de Lectura</label>
+          <textarea name="contenido_texto" rows="8" class="w-full bg-white border border-surface-variant rounded-lg p-3 text-sm text-on-surface font-mono">{{ leccion.contenido_texto }}</textarea>
+        </div>
+
+        <!-- Campos de DOCUMENTO -->
+        <div class="campo-documento flex flex-col gap-2 p-4 rounded-xl bg-surface-container-low border border-surface-variant">
+          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider">Archivo de Documento (PDF / Office)</label>
+          {% if leccion.archivo_documento %}
+            <p class="text-xs text-on-surface-variant">Actual: {{ leccion.archivo_documento.name }}</p>
+            <label class="flex items-center gap-2 text-xs text-red-700 mb-2">
+              <input type="checkbox" name="limpiar_archivo_documento" class="rounded" />
+              <span>Quitar documento actual</span>
+            </label>
+          {% endif %}
+          <input type="file" name="archivo_documento" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" class="w-full text-xs" />
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-primary hover:bg-primary-container text-white rounded-xl text-sm font-bold transition-colors">
+          Guardar cambios de la lección
+        </button>
+      </form>
+    </div>
+
+    <!-- Vista previa segura -->
+    <div class="lg:col-span-6 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
+      <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3">
+        Vista Previa ({{ leccion.get_tipo_display }})
+      </h3>
+
+      {% if leccion.tipo == 'VIDEO' %}
+        {% if preview_ctx.modo == 'embed' and preview_ctx.embed_url %}
+          <div class="aspect-video w-full rounded-xl overflow-hidden bg-black">
+            <iframe src="{{ preview_ctx.embed_url }}" class="w-full h-full" allowfullscreen></iframe>
+          </div>
+        {% elif preview_ctx.archivo_url %}
+          <video controls class="w-full rounded-xl bg-black aspect-video">
+            <source src="{{ preview_ctx.archivo_url }}" />
+          </video>
+        {% else %}
+          <p class="text-xs text-on-surface-variant">Configura una URL o archivo de video para ver la vista previa.</p>
+        {% endif %}
+      {% elif leccion.tipo == 'LECTURA' %}
+        <div class="prose prose-sm max-w-none text-on-surface bg-surface-container-low rounded-xl p-4">
+          {{ preview_ctx.html_lectura|safe }}
+        </div>
+      {% elif leccion.tipo == 'DOCUMENTO' %}
+        {% if preview_ctx.es_pdf and preview_ctx.archivo_url %}
+          <iframe src="{{ preview_ctx.archivo_url }}" class="w-full h-80 rounded-xl border border-surface-variant"></iframe>
+        {% elif preview_ctx.archivo_url %}
+          <p class="text-sm text-on-surface">Archivo cargado: <strong>{{ preview_ctx.nombre_archivo }}</strong></p>
+        {% else %}
+          <p class="text-xs text-on-surface-variant">Adjunta un documento para habilitar la vista previa.</p>
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  function actualizarCamposLeccion(form) {
+    const select = form.querySelector('.tipo-leccion-select');
+    if (!select) return;
+    const tipo = select.value;
+    const v = form.querySelector('.campo-video');
+    const l = form.querySelector('.campo-lectura');
+    const d = form.querySelector('.campo-documento');
+    if (v) v.classList.toggle('hidden', tipo !== 'VIDEO');
+    if (l) l.classList.toggle('hidden', tipo !== 'LECTURA');
+    if (d) d.classList.toggle('hidden', tipo !== 'DOCUMENTO');
+  }
+  document.querySelectorAll('.leccion-form').forEach(function (form) {
+    actualizarCamposLeccion(form);
+    const select = form.querySelector('.tipo-leccion-select');
+    if (select) {
+      select.addEventListener('change', function () {
+        actualizarCamposLeccion(form);
+      });
+    }
+  });
+</script>
+{% endblock %}

@@ -1,6 +1,8 @@
 from datetime import timedelta
+import tempfile
 
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -302,3 +304,156 @@ class PanelCursosModulosTests(TestCase):
         )
         self.assertEqual(resp_list.status_code, 200)
         self.assertContains(resp_list, "Inducción Logística")
+
+
+class PanelLeccionesPolimorficasTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_lec_panel",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_lec_panel",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso Multimedia Admin",
+            estado=Curso.Estado.PUBLICADO,
+        )
+        self.modulo = Modulo.objects.create(
+            curso=self.curso, titulo="Módulo Único", orden=1
+        )
+
+    def test_crear_validar_reordenar_y_convertir_lecciones(self):
+        self.client.force_login(self.empleado)
+        l_tmp = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="Previa",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Texto",
+            orden=1,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("panel_editar_leccion", args=[l_tmp.id])
+            ).status_code,
+            403,
+        )
+
+        self.client.force_login(self.instructor)
+
+        # Error de validación al crear lectura sin contenido
+        resp_err = self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {
+                "action": "crear_leccion",
+                "modulo_id": self.modulo.id,
+                "titulo": "Lectura Inválida",
+                "tipo": Leccion.Tipo.LECTURA,
+                "contenido_texto": "   ",
+            },
+            follow=True,
+        )
+        self.assertEqual(resp_err.status_code, 200)
+        self.assertFalse(Leccion.objects.filter(titulo="Lectura Inválida").exists())
+
+        # Crear VIDEO, LECTURA y DOCUMENTO PDF (con MEDIA_ROOT temporal)
+        self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {
+                "action": "crear_leccion",
+                "modulo_id": self.modulo.id,
+                "titulo": "Video Bienvenida",
+                "tipo": Leccion.Tipo.VIDEO,
+                "video_url": "https://youtu.be/dQw4w9WgXcQ",
+                "duracion_minutos": "8",
+            },
+        )
+        self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {
+                "action": "crear_leccion",
+                "modulo_id": self.modulo.id,
+                "titulo": "Lectura Conducta",
+                "tipo": Leccion.Tipo.LECTURA,
+                "contenido_texto": "## Código de Ética\n\n- Respeto mutuo",
+                "duracion_minutos": "12",
+            },
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                pdf_file = SimpleUploadedFile(
+                    "manual_interno.pdf",
+                    b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF",
+                    content_type="application/pdf",
+                )
+                self.client.post(
+                    reverse("panel_curso_detalle", args=[self.curso.id]),
+                    {
+                        "action": "crear_leccion",
+                        "modulo_id": self.modulo.id,
+                        "titulo": "Manual PDF",
+                        "tipo": Leccion.Tipo.DOCUMENTO,
+                        "archivo_documento": pdf_file,
+                        "duracion_minutos": "15",
+                    },
+                )
+
+                l_video = Leccion.objects.get(titulo="Video Bienvenida")
+                l_lectura = Leccion.objects.get(titulo="Lectura Conducta")
+                l_doc = Leccion.objects.get(titulo="Manual PDF")
+                self.assertEqual(l_doc.tipo, Leccion.Tipo.DOCUMENTO)
+                self.assertTrue(l_doc.archivo_documento.name.endswith(".pdf"))
+
+                # Subir orden de Lectura Conducta sobre Video Bienvenida
+                self.client.post(
+                    reverse("panel_curso_detalle", args=[self.curso.id]),
+                    {
+                        "action": "mover_leccion",
+                        "leccion_id": l_lectura.id,
+                        "direccion": "subir",
+                    },
+                )
+                l_lectura.refresh_from_db()
+                l_video.refresh_from_db()
+                self.assertLess(l_lectura.orden, l_video.orden)
+
+                # Convertir Lectura Conducta a VIDEO desde panel_editar_leccion
+                resp_edit = self.client.post(
+                    reverse("panel_editar_leccion", args=[l_lectura.id]),
+                    {
+                        "titulo": "Video Código de Ética",
+                        "modulo_id": self.modulo.id,
+                        "orden": str(l_lectura.orden),
+                        "tipo": Leccion.Tipo.VIDEO,
+                        "video_url": "https://vimeo.com/123456789",
+                        "duracion_minutos": "10",
+                    },
+                )
+                self.assertRedirects(
+                    resp_edit, reverse("panel_editar_leccion", args=[l_lectura.id])
+                )
+                l_lectura.refresh_from_db()
+                self.assertEqual(l_lectura.tipo, Leccion.Tipo.VIDEO)
+
+                # Empleado puede visualizar el video convertido y el PDF en visor
+                self.client.force_login(self.empleado)
+                resp_vis_v = self.client.get(
+                    reverse("courses:leccion_detalle", args=[l_lectura.id])
+                )
+                self.assertContains(resp_vis_v, "https://player.vimeo.com/video/123456789")
+                resp_vis_d = self.client.get(
+                    reverse("courses:leccion_detalle", args=[l_doc.id])
+                )
+                self.assertContains(resp_vis_d, "<iframe")
+
+        # Eliminar lección Previa
+        self.client.force_login(self.instructor)
+        self.client.post(
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            {"action": "eliminar_leccion", "leccion_id": l_tmp.id},
+        )
+        self.assertFalse(Leccion.objects.filter(id=l_tmp.id).exists())
