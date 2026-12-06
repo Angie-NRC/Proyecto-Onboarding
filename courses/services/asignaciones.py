@@ -3,9 +3,11 @@ from datetime import date, timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
-from courses.models import AsignacionCurso, Curso
+from courses.models import AsignacionCurso, Curso, ProgresoLeccion
+from quizzes.models import Examen, IntentoExamen
 from users.models import CustomUser
 
 
@@ -143,3 +145,106 @@ def inscribir_curso_optativo(
             "estado": AsignacionCurso.Estado.PENDIENTE,
         },
     )
+
+
+def _usuario_tiene_avance_en_curso(usuario: CustomUser, curso: Curso) -> bool:
+    """Indica si el usuario registra al menos una lección o intento en el curso."""
+    if ProgresoLeccion.objects.filter(
+        usuario=usuario, leccion__modulo__curso=curso, completado=True
+    ).exists():
+        return True
+    return IntentoExamen.objects.filter(
+        usuario=usuario, fecha_finalizacion__isnull=False
+    ).filter(Q(examen__curso=curso) | Q(examen__modulo__curso=curso)).exists()
+
+
+def extender_fecha_limite_asignacion(
+    asignacion: AsignacionCurso,
+    nueva_fecha_limite: date | None,
+    fecha_referencia: date | None = None,
+) -> AsignacionCurso:
+    """Actualiza la fecha límite de una asignación y ajusta su estado si sigue abierta."""
+    hoy = fecha_referencia or timezone.localdate()
+    asignacion.fecha_limite = nueva_fecha_limite
+
+    if asignacion.estado != AsignacionCurso.Estado.COMPLETADO:
+        if nueva_fecha_limite and nueva_fecha_limite < hoy:
+            asignacion.estado = AsignacionCurso.Estado.VENCIDO
+        elif _usuario_tiene_avance_en_curso(asignacion.usuario, asignacion.curso):
+            asignacion.estado = AsignacionCurso.Estado.EN_PROCESO
+        else:
+            asignacion.estado = AsignacionCurso.Estado.PENDIENTE
+
+    asignacion.save(update_fields=["fecha_limite", "estado"])
+    return asignacion
+
+
+def asignar_curso_manualmente(
+    usuario: CustomUser, curso: Curso, fecha_limite: date | None = None
+) -> tuple[AsignacionCurso, bool]:
+    """Asigna manualmente un curso publicado a un usuario con fecha límite opcional."""
+    if curso.estado != Curso.Estado.PUBLICADO:
+        raise ValidationError("Solo es posible asignar manualmente cursos publicados.")
+
+    hoy = timezone.localdate()
+    estado_inicial = (
+        AsignacionCurso.Estado.VENCIDO
+        if fecha_limite and fecha_limite < hoy
+        else AsignacionCurso.Estado.PENDIENTE
+    )
+    asignacion, creada = AsignacionCurso.objects.get_or_create(
+        usuario=usuario,
+        curso=curso,
+        defaults={
+            "fecha_limite": fecha_limite,
+            "estado": estado_inicial,
+        },
+    )
+    if (
+        not creada
+        and fecha_limite is not None
+        and asignacion.estado != AsignacionCurso.Estado.COMPLETADO
+    ):
+        extender_fecha_limite_asignacion(asignacion, fecha_limite, fecha_referencia=hoy)
+    return asignacion, creada
+
+
+def reiniciar_intentos_reprobados_curso(asignacion: AsignacionCurso) -> int:
+    """Elimina intentos finalizados reprobados en exámenes aún no aprobados del curso."""
+    examenes = Examen.objects.filter(
+        Q(curso=asignacion.curso) | Q(modulo__curso=asignacion.curso)
+    ).distinct()
+    eliminados = 0
+    with transaction.atomic():
+        for examen in examenes:
+            if IntentoExamen.objects.filter(
+                usuario=asignacion.usuario, examen=examen, aprobado=True
+            ).exists():
+                continue
+            cant, _ = IntentoExamen.objects.filter(
+                usuario=asignacion.usuario,
+                examen=examen,
+                aprobado=False,
+                fecha_finalizacion__isnull=False,
+            ).delete()
+            eliminados += cant
+    return eliminados
+
+
+def reiniciar_progreso_asignacion(
+    asignacion: AsignacionCurso, nueva_fecha_limite: date | None = None
+) -> None:
+    """Reinicia el progreso de lecciones, intentos de examen y estado de una asignación."""
+    with transaction.atomic():
+        ProgresoLeccion.objects.filter(
+            usuario=asignacion.usuario, leccion__modulo__curso=asignacion.curso
+        ).delete()
+        IntentoExamen.objects.filter(usuario=asignacion.usuario).filter(
+            Q(examen__curso=asignacion.curso) | Q(examen__modulo__curso=asignacion.curso)
+        ).delete()
+        asignacion.estado = AsignacionCurso.Estado.PENDIENTE
+        if nueva_fecha_limite is not None:
+            asignacion.fecha_limite = nueva_fecha_limite
+            asignacion.save(update_fields=["estado", "fecha_limite"])
+        else:
+            asignacion.save(update_fields=["estado"])

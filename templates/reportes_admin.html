@@ -154,6 +154,61 @@
     </div>
   </div>
 
+  <!-- Asignación Manual de Curso -->
+  <section class="bg-white p-5 rounded-2xl border border-surface-variant shadow-xs flex flex-col gap-4">
+    <div class="flex items-center justify-between border-b border-surface-variant pb-3">
+      <h3 class="font-headline font-bold text-base text-on-surface flex items-center gap-2">
+        <span class="material-symbols-outlined text-primary text-[20px]">assignment_ind</span>
+        Asignación Manual de Curso
+      </h3>
+      <span class="text-[11px] text-secondary">Asigna a un colaborador puntual o a toda una unidad</span>
+    </div>
+
+    <form method="POST" action="{% url 'reportes_admin' %}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="asignar_manual" />
+
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-secondary mb-1">Curso publicado *</label>
+        <select name="curso_id" required class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          <option value="">Selecciona curso...</option>
+          {% for c in cursos_publicados %}
+            <option value="{{ c.id }}">{{ c.titulo }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-secondary mb-1">Colaborador (opcional)</label>
+        <select name="usuario_id" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          <option value="">O selecciona unidad...</option>
+          {% for u_item in usuarios_asignables %}
+            <option value="{{ u_item.id }}">{{ u_item.get_full_name|default:u_item.username }} ({{ u_item.username }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-secondary mb-1">O por Unidad</label>
+        <select name="unidad_id" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
+          <option value="">Selecciona unidad...</option>
+          {% for u in unidades %}
+            <option value="{{ u.id }}">{{ u.nombre }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-secondary mb-1">Fecha límite</label>
+        <input type="date" name="fecha_limite" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs" />
+      </div>
+
+      <button type="submit" class="bg-primary hover:bg-primary-container text-white font-bold text-xs py-2.5 px-4 rounded-lg transition-colors">
+        Asignar Curso
+      </button>
+    </form>
+  </section>
+
   <!-- Detalle de Asignaciones -->
   <div class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
     <div class="p-5 border-b border-surface-variant flex justify-between items-center">
@@ -163,30 +218,69 @@
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="bg-surface-container-low text-secondary uppercase font-semibold">
-            <th class="py-3 px-5">Colaborador</th>
-            <th class="py-3 px-5">Unidad / País</th>
-            <th class="py-3 px-5">Curso</th>
-            <th class="py-3 px-5">Fecha Límite</th>
-            <th class="py-3 px-5">Estado</th>
+            <th class="py-3 px-4">Colaborador</th>
+            <th class="py-3 px-4">Unidad / País</th>
+            <th class="py-3 px-4">Curso</th>
+            <th class="py-3 px-4">Fecha Límite</th>
+            <th class="py-3 px-4">Estado</th>
+            <th class="py-3 px-4">Acciones</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-surface-variant">
           {% for asign in asignaciones_detalle %}
             <tr class="hover:bg-gray-50">
-              <td class="py-3 px-5 font-bold">{{ asign.usuario.get_full_name|default:asign.usuario.username }}</td>
-              <td class="py-3 px-5 text-secondary">
+              <td class="py-3 px-4 font-bold">{{ asign.usuario.get_full_name|default:asign.usuario.username }}</td>
+              <td class="py-3 px-4 text-secondary">
                 {{ asign.usuario.unidad.nombre|default:"Sin unidad" }} · {{ asign.usuario.pais.nombre|default:"Sin país" }}
               </td>
-              <td class="py-3 px-5">{{ asign.curso.titulo }}</td>
-              <td class="py-3 px-5 text-secondary">{{ asign.fecha_limite|date:"d/m/Y"|default:"-" }}</td>
-              <td class="py-3 px-5">
+              <td class="py-3 px-4">{{ asign.curso.titulo }}</td>
+              <td class="py-3 px-4 text-secondary">
+                <form method="POST" action="{% url 'reportes_admin' %}" class="flex items-center gap-1.5">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="actualizar_fecha_limite" />
+                  <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
+                  <input type="date" name="fecha_limite" value="{{ asign.fecha_limite|date:'Y-m-d' }}" class="bg-surface-container-low border border-surface-variant rounded px-2 py-1 text-[11px]" />
+                  <button type="submit" class="px-2 py-1 bg-on-surface text-white rounded text-[10px] font-bold hover:opacity-90">
+                    Guardar fecha
+                  </button>
+                </form>
+              </td>
+              <td class="py-3 px-4">
                 <span class="px-2 py-0.5 rounded-full font-semibold text-[11px] {% if asign.estado == 'COMPLETADO' %}bg-green-100 text-green-800{% elif asign.estado == 'VENCIDO' %}bg-red-100 text-red-700{% elif asign.estado == 'EN_PROCESO' %}bg-blue-100 text-blue-800{% else %}bg-gray-100 text-gray-700{% endif %}">
                   {{ asign.get_estado_display }}
                 </span>
               </td>
+              <td class="py-3 px-4">
+                <div class="flex flex-wrap items-center gap-1">
+                  <form method="POST" action="{% url 'reportes_admin' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="liberar_intentos" />
+                    <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
+                    <button type="submit" class="px-2 py-1 rounded border border-amber-300 bg-amber-50 text-amber-800 text-[10px] font-bold hover:bg-amber-100">
+                      Liberar intentos
+                    </button>
+                  </form>
+                  <form method="POST" action="{% url 'reportes_admin' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="reiniciar_asignacion" />
+                    <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
+                    <button type="submit" class="px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-800 text-[10px] font-bold hover:bg-blue-100">
+                      Reiniciar
+                    </button>
+                  </form>
+                  <form method="POST" action="{% url 'reportes_admin' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="eliminar_asignacion" />
+                    <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
+                    <button type="submit" class="px-2 py-1 rounded border border-red-200 bg-red-50 text-red-700 text-[10px] font-bold hover:bg-red-100">
+                      Quitar
+                    </button>
+                  </form>
+                </div>
+              </td>
             </tr>
           {% empty %}
-            <tr><td colspan="5" class="py-6 px-5 text-center text-secondary">No hay asignaciones que coincidan con el filtro.</td></tr>
+            <tr><td colspan="6" class="py-6 px-5 text-center text-secondary">No hay asignaciones que coincidan con el filtro.</td></tr>
           {% endfor %}
         </tbody>
       </table>

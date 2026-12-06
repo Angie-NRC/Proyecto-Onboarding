@@ -13,8 +13,12 @@ from django.utils import timezone
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from courses.services.asignaciones import (
+    asignar_curso_manualmente,
+    extender_fecha_limite_asignacion,
     recalcular_asignaciones_curso,
     recalcular_asignaciones_usuario,
+    reiniciar_intentos_reprobados_curso,
+    reiniciar_progreso_asignacion,
 )
 from courses.services.lecciones import preparar_contexto_leccion
 from courses.services.progreso import calcular_progreso_curso
@@ -247,13 +251,117 @@ def mi_progreso_view(request):
     )
 
 
+def _parse_fecha_iso(valor: str | None) -> tuple[date | None, bool]:
+    """Parsea YYYY-MM-DD devolviendo (fecha_o_none, es_valida)."""
+    texto = (valor or "").strip()
+    if not texto:
+        return None, True
+    try:
+        return date.fromisoformat(texto), True
+    except ValueError:
+        return None, False
+
+
 @login_required
 def reportes_admin_view(request):
-    """Panel de métricas de cumplimiento, filtros y exportación CSV."""
+    """Panel de métricas de cumplimiento, filtros, gestión de asignaciones y CSV."""
     if not _es_admin_o_instructor(request.user):
         return HttpResponseForbidden(
             "No tienes permisos para acceder a los reportes administrativos."
         )
+
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+
+        if action == "asignar_manual":
+            curso_id = (request.POST.get("curso_id") or "").strip()
+            usuario_id = (request.POST.get("usuario_id") or "").strip()
+            unidad_id = (request.POST.get("unidad_id") or "").strip()
+            fecha_limite, fecha_ok = _parse_fecha_iso(request.POST.get("fecha_limite"))
+
+            if not curso_id.isdigit():
+                messages.error(request, "Selecciona un curso publicado para asignar.")
+            elif not fecha_ok:
+                messages.error(request, "La fecha límite ingresada no es válida.")
+            elif not usuario_id.isdigit() and not unidad_id.isdigit():
+                messages.error(
+                    request, "Selecciona un colaborador o una unidad para asignar el curso."
+                )
+            else:
+                curso = get_object_or_404(Curso, id=int(curso_id))
+                destinatarios = (
+                    [get_object_or_404(CustomUser, id=int(usuario_id))]
+                    if usuario_id.isdigit()
+                    else list(
+                        CustomUser.objects.filter(
+                            is_active=True, unidad_id=int(unidad_id)
+                        )
+                    )
+                )
+                creadas = 0
+                existentes = 0
+                try:
+                    for usr in destinatarios:
+                        _, fue_creada = asignar_curso_manualmente(
+                            usr, curso, fecha_limite=fecha_limite
+                        )
+                        if fue_creada:
+                            creadas += 1
+                        else:
+                            existentes += 1
+                    messages.success(
+                        request,
+                        f"Asignación de «{curso.titulo}» procesada: {creadas} nueva(s), {existentes} actualizada(s)/existente(s).",
+                    )
+                except ValidationError as exc:
+                    messages.error(request, exc.message)
+
+        elif action == "actualizar_fecha_limite":
+            asignacion_id = (request.POST.get("asignacion_id") or "").strip()
+            nueva_fecha, fecha_ok = _parse_fecha_iso(request.POST.get("fecha_limite"))
+            if not asignacion_id.isdigit() or not fecha_ok:
+                messages.error(request, "No se pudo actualizar la fecha límite.")
+            else:
+                asignacion = get_object_or_404(AsignacionCurso, id=int(asignacion_id))
+                extender_fecha_limite_asignacion(asignacion, nueva_fecha)
+                messages.success(
+                    request,
+                    f"Fecha límite de «{asignacion.curso.titulo}» para {asignacion.usuario.username} actualizada.",
+                )
+
+        elif action == "liberar_intentos":
+            asignacion_id = (request.POST.get("asignacion_id") or "").strip()
+            if asignacion_id.isdigit():
+                asignacion = get_object_or_404(AsignacionCurso, id=int(asignacion_id))
+                eliminados = reiniciar_intentos_reprobados_curso(asignacion)
+                messages.success(
+                    request,
+                    f"Se liberaron {eliminados} intento(s) reprobado(s) para {asignacion.usuario.username}.",
+                )
+
+        elif action == "reiniciar_asignacion":
+            asignacion_id = (request.POST.get("asignacion_id") or "").strip()
+            nueva_fecha, fecha_ok = _parse_fecha_iso(request.POST.get("fecha_limite"))
+            if asignacion_id.isdigit() and fecha_ok:
+                asignacion = get_object_or_404(AsignacionCurso, id=int(asignacion_id))
+                reiniciar_progreso_asignacion(asignacion, nueva_fecha_limite=nueva_fecha)
+                messages.success(
+                    request,
+                    f"Progreso e intentos de {asignacion.usuario.username} en «{asignacion.curso.titulo}» reiniciados.",
+                )
+
+        elif action == "eliminar_asignacion":
+            asignacion_id = (request.POST.get("asignacion_id") or "").strip()
+            if asignacion_id.isdigit():
+                asignacion = get_object_or_404(AsignacionCurso, id=int(asignacion_id))
+                nombre_u = asignacion.usuario.username
+                nombre_c = asignacion.curso.titulo
+                asignacion.delete()
+                messages.success(
+                    request, f"Asignación de «{nombre_c}» para {nombre_u} eliminada."
+                )
+
+        return redirect("reportes_admin")
 
     unidad_id = (request.GET.get("unidad") or "").strip()
     pais_id = (request.GET.get("pais") or "").strip()
@@ -406,6 +514,14 @@ def reportes_admin_view(request):
             "unidades": list(Unidad.objects.order_by("nombre")),
             "paises": list(Pais.objects.order_by("nombre")),
             "estados": AsignacionCurso.Estado.choices,
+            "usuarios_asignables": list(
+                CustomUser.objects.filter(is_active=True)
+                .select_related("unidad")
+                .order_by("first_name", "last_name", "username")
+            ),
+            "cursos_publicados": list(
+                Curso.objects.filter(estado=Curso.Estado.PUBLICADO).order_by("titulo")
+            ),
             "filtro_unidad": int(unidad_id) if unidad_id.isdigit() else None,
             "filtro_pais": int(pais_id) if pais_id.isdigit() else None,
             "filtro_estado": estado,

@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from quizzes.models import Examen, IntentoExamen, OpcionRespuesta, Pregunta
+from quizzes.services.evaluacion import obtener_estado_examen_usuario
 from users.models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
 
 
@@ -640,3 +641,141 @@ class PanelExamenesPreguntasTests(TestCase):
         )
         self.assertTrue(intento.aprobado)
         self.assertEqual(intento.puntaje_obtenido, 100)
+
+
+class GestionManualAsignacionesTests(TestCase):
+    def setUp(self):
+        self.unidad = Unidad.objects.create(nombre="Logística")
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_asig",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+            unidad=self.unidad,
+        )
+        self.emp_unidad_2 = CustomUser.objects.create_user(
+            username="emp_asig_2",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+            unidad=self.unidad,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_asig",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso Seguridad Manual",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=False,
+        )
+        self.modulo = Modulo.objects.create(curso=self.curso, titulo="M1", orden=1)
+        self.leccion = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="L1",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Texto",
+            orden=1,
+        )
+        self.examen = Examen.objects.create(
+            modulo=self.modulo,
+            titulo="Quiz Limitado",
+            max_intentos=1,
+            puntaje_minimo_aprobacion=70,
+        )
+        Pregunta.objects.create(examen=self.examen, texto="P1", orden=1)
+
+    def test_asignar_manual_prorrogar_liberar_intentos_y_reiniciar(self):
+        # Empleado bloqueado en POST administrativo
+        self.client.force_login(self.empleado)
+        resp_403 = self.client.post(
+            reverse("reportes_admin"),
+            {"action": "asignar_manual", "curso_id": self.curso.id, "usuario_id": self.empleado.id},
+        )
+        self.assertEqual(resp_403.status_code, 403)
+
+        self.client.force_login(self.instructor)
+
+        # Asignación manual individual con fecha vencida
+        ayer = (timezone.localdate() - timedelta(days=1)).isoformat()
+        self.client.post(
+            reverse("reportes_admin"),
+            {
+                "action": "asignar_manual",
+                "curso_id": self.curso.id,
+                "usuario_id": self.empleado.id,
+                "fecha_limite": ayer,
+            },
+        )
+        asign = AsignacionCurso.objects.get(usuario=self.empleado, curso=self.curso)
+        self.assertEqual(asign.estado, AsignacionCurso.Estado.VENCIDO)
+
+        # Prórroga reactiva la asignación a PENDIENTE o EN_PROCESO
+        ProgresoLeccion.objects.create(
+            usuario=self.empleado, leccion=self.leccion, completado=True
+        )
+        futuro = (timezone.localdate() + timedelta(days=10)).isoformat()
+        self.client.post(
+            reverse("reportes_admin"),
+            {
+                "action": "actualizar_fecha_limite",
+                "asignacion_id": asign.id,
+                "fecha_limite": futuro,
+            },
+        )
+        asign.refresh_from_db()
+        self.assertEqual(asign.estado, AsignacionCurso.Estado.EN_PROCESO)
+
+        # Agotar intentos con 1 intento reprobado y luego liberar
+        IntentoExamen.objects.create(
+            usuario=self.empleado,
+            examen=self.examen,
+            numero_intento=1,
+            puntaje_obtenido=20,
+            aprobado=False,
+            fecha_finalizacion=timezone.now(),
+        )
+        self.assertFalse(obtener_estado_examen_usuario(self.empleado, self.examen)["puede_iniciar"])
+
+        self.client.post(
+            reverse("reportes_admin"),
+            {"action": "liberar_intentos", "asignacion_id": asign.id},
+        )
+        self.assertTrue(obtener_estado_examen_usuario(self.empleado, self.examen)["puede_iniciar"])
+
+        # Reiniciar asignación limpia progreso e intentos dejando PENDIENTE
+        IntentoExamen.objects.create(
+            usuario=self.empleado,
+            examen=self.examen,
+            numero_intento=1,
+            puntaje_obtenido=100,
+            aprobado=True,
+            fecha_finalizacion=timezone.now(),
+        )
+        self.client.post(
+            reverse("reportes_admin"),
+            {"action": "reiniciar_asignacion", "asignacion_id": asign.id},
+        )
+        asign.refresh_from_db()
+        self.assertEqual(asign.estado, AsignacionCurso.Estado.PENDIENTE)
+        self.assertFalse(
+            ProgresoLeccion.objects.filter(usuario=self.empleado, leccion=self.leccion).exists()
+        )
+        self.assertFalse(
+            IntentoExamen.objects.filter(usuario=self.empleado, examen=self.examen).exists()
+        )
+
+        # Asignación por unidad asigna a todos los activos de la unidad
+        self.client.post(
+            reverse("reportes_admin"),
+            {
+                "action": "asignar_manual",
+                "curso_id": self.curso.id,
+                "unidad_id": self.unidad.id,
+                "fecha_limite": futuro,
+            },
+        )
+        self.assertTrue(
+            AsignacionCurso.objects.filter(
+                usuario=self.emp_unidad_2, curso=self.curso
+            ).exists()
+        )
