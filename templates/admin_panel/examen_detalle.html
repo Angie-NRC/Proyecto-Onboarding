@@ -77,13 +77,15 @@
           Agregar Nueva Pregunta
         </h3>
 
-        <form method="POST" action="{% url 'panel_editar_examen' examen.id %}" class="flex flex-col gap-3.5 pregunta-form">
+        <form method="POST" action="{% url 'panel_editar_examen' examen.id %}" class="flex flex-col gap-3.5 pregunta-form" novalidate>
           {% csrf_token %}
           <input type="hidden" name="action" value="agregar_pregunta" />
 
+          <div class="error-validacion-pregunta hidden rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-semibold text-red-700" role="alert"></div>
+
           <div>
             <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Enunciado *</label>
-            <textarea name="texto" rows="2" required placeholder="Escribe la pregunta..." class="w-full bg-surface-container-low border border-surface-variant rounded-xl p-3 text-sm text-on-surface"></textarea>
+            <textarea name="texto" rows="2" required placeholder="Escribe la pregunta..." class="w-full bg-surface-container-low border border-surface-variant rounded-xl p-3 text-sm text-on-surface">{{ borrador_pregunta.texto }}</textarea>
           </div>
 
           <div class="grid grid-cols-2 gap-3">
@@ -91,13 +93,13 @@
               <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Tipo</label>
               <select name="tipo" class="tipo-pregunta-select w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm">
                 {% for codigo, etiqueta in tipos_pregunta %}
-                  <option value="{{ codigo }}">{{ etiqueta }}</option>
+                  <option value="{{ codigo }}" {% if borrador_pregunta.tipo == codigo %}selected{% endif %}>{{ etiqueta }}</option>
                 {% endfor %}
               </select>
             </div>
             <div>
               <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Puntos</label>
-              <input type="number" name="puntos" min="1" value="1" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm" />
+              <input type="number" name="puntos" min="1" value="{{ borrador_pregunta.puntos|default:1 }}" class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3 py-2 text-sm" />
             </div>
           </div>
 
@@ -105,34 +107,24 @@
             <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-2">Respuesta correcta</label>
             <div class="flex gap-4 text-sm">
               <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="respuesta_vf" value="V" checked class="text-primary" />
+                <input type="radio" name="respuesta_vf" value="V" {% if borrador_pregunta.respuesta_vf != 'F' %}checked{% endif %} class="text-primary" />
                 <span>Verdadero</span>
               </label>
               <label class="flex items-center gap-1.5 cursor-pointer">
-                <input type="radio" name="respuesta_vf" value="F" class="text-primary" />
+                <input type="radio" name="respuesta_vf" value="F" {% if borrador_pregunta.respuesta_vf == 'F' %}checked{% endif %} class="text-primary" />
                 <span>Falso</span>
               </label>
             </div>
           </div>
 
           <div class="bloque-opciones flex flex-col gap-2">
-            <span class="text-xs font-bold text-on-surface uppercase tracking-wider">Opciones (marca las correctas)</span>
-            <div class="flex items-center gap-2">
-              <input type="checkbox" name="opcion_correcta" value="1" class="rounded text-primary" />
-              <input type="text" name="opcion_texto_1" placeholder="Opción 1" class="flex-1 bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs" />
-            </div>
-            <div class="flex items-center gap-2">
-              <input type="checkbox" name="opcion_correcta" value="2" class="rounded text-primary" />
-              <input type="text" name="opcion_texto_2" placeholder="Opción 2" class="flex-1 bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs" />
-            </div>
-            <div class="flex items-center gap-2">
-              <input type="checkbox" name="opcion_correcta" value="3" class="rounded text-primary" />
-              <input type="text" name="opcion_texto_3" placeholder="Opción 3 (opcional)" class="flex-1 bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs" />
-            </div>
-            <div class="flex items-center gap-2">
-              <input type="checkbox" name="opcion_correcta" value="4" class="rounded text-primary" />
-              <input type="text" name="opcion_texto_4" placeholder="Opción 4 (opcional)" class="flex-1 bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs" />
-            </div>
+            <span class="text-xs font-bold text-on-surface uppercase tracking-wider">Opciones (marca la respuesta correcta)</span>
+            {% for slot in borrador_pregunta.opciones_slots %}
+              <div class="flex items-center gap-2">
+                <input type="checkbox" name="opcion_correcta" value="{{ slot.num }}" {% if slot.es_correcta %}checked{% endif %} class="rounded text-primary" />
+                <input type="text" name="opcion_texto_{{ slot.num }}" value="{{ slot.texto }}" placeholder="Opción {{ slot.num }}{% if slot.num > 2 %} (opcional){% endif %}" class="flex-1 bg-surface-container-low border border-surface-variant rounded-lg px-3 py-1.5 text-xs" />
+              </div>
+            {% endfor %}
           </div>
 
           <button type="submit" class="w-full py-2.5 bg-primary hover:bg-primary-container text-white rounded-xl text-sm font-bold transition-colors">
@@ -205,28 +197,30 @@
           </ul>
 
           <!-- Edición inline de pregunta y sus opciones -->
-          <details class="bg-surface-container-low rounded-xl p-3">
+          <details class="bg-surface-container-low rounded-xl p-3" {% if item.edicion_abierta %}open{% endif %}>
             <summary class="text-xs font-bold text-primary cursor-pointer select-none">
               Editar pregunta y opciones
             </summary>
-            <form method="POST" action="{% url 'panel_editar_examen' examen.id %}" class="mt-3 flex flex-col gap-3 pregunta-form">
+            <form method="POST" action="{% url 'panel_editar_examen' examen.id %}" class="mt-3 flex flex-col gap-3 pregunta-form" novalidate>
               {% csrf_token %}
               <input type="hidden" name="action" value="editar_pregunta" />
               <input type="hidden" name="pregunta_id" value="{{ p.id }}" />
 
-              <textarea name="texto" rows="2" required class="w-full bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface">{{ p.texto }}</textarea>
+              <div class="error-validacion-pregunta hidden rounded-xl bg-red-50 border border-red-200 px-3 py-2 text-xs font-semibold text-red-700" role="alert"></div>
+
+              <textarea name="texto" rows="2" required class="w-full bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface">{{ item.texto_form }}</textarea>
 
               <div class="grid grid-cols-3 gap-2">
                 <select name="tipo" class="tipo-pregunta-select bg-white border border-surface-variant rounded-lg px-2 py-1.5 text-xs">
                   {% for codigo, etiqueta in tipos_pregunta %}
-                    <option value="{{ codigo }}" {% if p.tipo == codigo %}selected{% endif %}>{{ etiqueta }}</option>
+                    <option value="{{ codigo }}" {% if item.tipo_form == codigo %}selected{% endif %}>{{ etiqueta }}</option>
                   {% endfor %}
                 </select>
-                <input type="number" name="puntos" min="1" value="{{ p.puntos }}" class="bg-white border border-surface-variant rounded-lg px-2 py-1.5 text-xs" />
-                <input type="number" name="orden" min="0" value="{{ p.orden }}" class="bg-white border border-surface-variant rounded-lg px-2 py-1.5 text-xs" />
+                <input type="number" name="puntos" min="1" value="{{ item.puntos_form }}" class="bg-white border border-surface-variant rounded-lg px-2 py-1.5 text-xs" />
+                <input type="number" name="orden" min="0" value="{{ item.orden_form }}" class="bg-white border border-surface-variant rounded-lg px-2 py-1.5 text-xs" />
               </div>
 
-              <div class="bloque-vf {% if p.tipo != 'VERDADERO_FALSO' %}hidden{% endif %} p-2.5 rounded-lg bg-white border border-surface-variant">
+              <div class="bloque-vf {% if item.tipo_form != 'VERDADERO_FALSO' %}hidden{% endif %} p-2.5 rounded-lg bg-white border border-surface-variant">
                 <span class="block text-[11px] font-bold mb-1">Respuesta correcta V/F:</span>
                 <label class="mr-3 text-xs">
                   <input type="radio" name="respuesta_vf" value="V" {% if item.respuesta_vf == 'V' %}checked{% endif %} /> Verdadero
@@ -236,7 +230,7 @@
                 </label>
               </div>
 
-              <div class="bloque-opciones {% if p.tipo == 'VERDADERO_FALSO' %}hidden{% endif %} flex flex-col gap-1.5">
+              <div class="bloque-opciones {% if item.tipo_form == 'VERDADERO_FALSO' %}hidden{% endif %} flex flex-col gap-1.5">
                 {% for slot in item.opciones_slots %}
                   <div class="flex items-center gap-2">
                     <input type="checkbox" name="opcion_correcta" value="{{ slot.num }}" {% if slot.es_correcta %}checked{% endif %} class="rounded text-primary" />
@@ -275,14 +269,116 @@
     if (vf) vf.classList.toggle('hidden', !esVF);
     if (ops) ops.classList.toggle('hidden', esVF);
   }
+
+  function limpiarErrorPregunta(form) {
+    const box = form.querySelector('.error-validacion-pregunta');
+    if (box) {
+      box.textContent = '';
+      box.classList.add('hidden');
+    }
+  }
+
+  function mostrarErrorPregunta(form, mensaje, elementoFoco) {
+    const box = form.querySelector('.error-validacion-pregunta');
+    if (box) {
+      box.textContent = mensaje;
+      box.classList.remove('hidden');
+    }
+    window.alert(mensaje);
+    if (elementoFoco && typeof elementoFoco.focus === 'function') {
+      elementoFoco.focus();
+    }
+  }
+
   document.querySelectorAll('.pregunta-form').forEach(function (form) {
     actualizarCamposPregunta(form);
     const select = form.querySelector('.tipo-pregunta-select');
     if (select) {
       select.addEventListener('change', function () {
         actualizarCamposPregunta(form);
+        limpiarErrorPregunta(form);
       });
     }
+
+    const checkboxes = Array.from(form.querySelectorAll('input[name="opcion_correcta"]'));
+    checkboxes.forEach(function (chk) {
+      chk.addEventListener('change', function () {
+        if (select && select.value === 'OPCION_UNICA' && chk.checked) {
+          checkboxes.forEach(function (otro) {
+            if (otro !== chk) otro.checked = false;
+          });
+        }
+        limpiarErrorPregunta(form);
+      });
+    });
+
+    form.querySelectorAll('textarea, input[type="text"], input[type="radio"]').forEach(function (el) {
+      el.addEventListener('input', function () {
+        limpiarErrorPregunta(form);
+      });
+      el.addEventListener('change', function () {
+        limpiarErrorPregunta(form);
+      });
+    });
+
+    form.addEventListener('submit', function (ev) {
+      limpiarErrorPregunta(form);
+      const campoTexto = form.querySelector('textarea[name="texto"]');
+      if (!campoTexto || !campoTexto.value.trim()) {
+        ev.preventDefault();
+        mostrarErrorPregunta(form, 'El enunciado de la pregunta es obligatorio.', campoTexto);
+        return;
+      }
+
+      const tipo = select ? select.value : 'OPCION_UNICA';
+      if (tipo === 'VERDADERO_FALSO') {
+        const marcadaVF = form.querySelector('input[name="respuesta_vf"]:checked');
+        if (!marcadaVF) {
+          ev.preventDefault();
+          mostrarErrorPregunta(form, 'Debes seleccionar Verdadero o Falso como respuesta correcta.');
+        }
+        return;
+      }
+
+      let opcionesConTexto = 0;
+      let correctasConTexto = 0;
+      let correctaSinTexto = false;
+      let primerInputTexto = null;
+
+      for (let i = 1; i <= 4; i++) {
+        const inputTxt = form.querySelector('input[name="opcion_texto_' + i + '"]');
+        const chkOk = form.querySelector('input[name="opcion_correcta"][value="' + i + '"]');
+        if (i === 1) primerInputTexto = inputTxt;
+        const tieneTexto = Boolean(inputTxt && inputTxt.value.trim());
+        const estaMarcada = Boolean(chkOk && chkOk.checked);
+        if (tieneTexto) {
+          opcionesConTexto++;
+          if (estaMarcada) correctasConTexto++;
+        } else if (estaMarcada) {
+          correctaSinTexto = true;
+        }
+      }
+
+      if (opcionesConTexto < 2) {
+        ev.preventDefault();
+        mostrarErrorPregunta(form, 'Debes escribir al menos 2 opciones de respuesta.', primerInputTexto);
+        return;
+      }
+      if (correctaSinTexto) {
+        ev.preventDefault();
+        mostrarErrorPregunta(form, 'Marcaste como correcta una opción vacía. Escribe su texto o marca otra opción.');
+        return;
+      }
+      if (correctasConTexto < 1) {
+        ev.preventDefault();
+        mostrarErrorPregunta(form, 'Debes seleccionar la respuesta correcta antes de guardar la pregunta.');
+        return;
+      }
+      if (tipo === 'OPCION_UNICA' && correctasConTexto > 1) {
+        ev.preventDefault();
+        mostrarErrorPregunta(form, 'En preguntas de opción única solo debes marcar 1 respuesta correcta.');
+      }
+    });
   });
 </script>
 {% endblock %}

@@ -643,6 +643,30 @@ class PanelExamenesPreguntasTests(TestCase):
         self.assertTrue(intento.aprobado)
         self.assertEqual(intento.puntaje_obtenido, 100)
 
+    def test_guardar_pregunta_sin_respuesta_correcta_conserva_datos_y_alerta(self):
+        examen = Examen.objects.create(modulo=self.modulo, titulo="Quiz Validación")
+        self.client.force_login(self.instructor)
+
+        resp = self.client.post(
+            reverse("panel_editar_examen", args=[examen.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "¿Qué color identifica la alerta crítica?",
+                "tipo": Pregunta.Tipo.OPCION_UNICA,
+                "puntos": "2",
+                "opcion_texto_1": "Rojo institucional",
+                "opcion_texto_2": "Azul claro",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(examen.preguntas.count(), 0)
+        self.assertContains(resp, "¿Qué color identifica la alerta crítica?")
+        self.assertContains(resp, "Rojo institucional")
+        self.assertContains(resp, "Azul claro")
+        self.assertContains(
+            resp, "Debes seleccionar la respuesta correcta antes de guardar la pregunta."
+        )
+
 
 class GestionManualAsignacionesTests(TestCase):
     def setUp(self):

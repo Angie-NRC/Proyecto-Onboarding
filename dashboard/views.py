@@ -1141,6 +1141,35 @@ def _sincronizar_opciones_pregunta(
         OpcionRespuesta.objects.filter(id__in=ids_borrar).delete()
 
 
+def _extraer_borrador_pregunta(
+    post_data,
+    default_tipo: str = Pregunta.Tipo.OPCION_UNICA,
+    default_puntos: int = 1,
+    default_orden: int = 1,
+) -> dict:
+    """Preserva los campos ingresados para una pregunta si falla la validación."""
+    correctas_set = {str(v).strip() for v in post_data.getlist("opcion_correcta")}
+    opciones_slots = [
+        {
+            "num": idx,
+            "texto": (post_data.get(f"opcion_texto_{idx}") or "").strip()[:600],
+            "es_correcta": str(idx) in correctas_set,
+        }
+        for idx in range(1, 5)
+    ]
+    respuesta_vf = (post_data.get("respuesta_vf") or "V").strip().upper()
+    if respuesta_vf not in ("V", "F"):
+        respuesta_vf = "V"
+    return {
+        "texto": (post_data.get("texto") or "").strip(),
+        "tipo": (post_data.get("tipo") or default_tipo).strip(),
+        "puntos": max(1, _entero_no_negativo(post_data.get("puntos"), default_puntos)),
+        "orden": _entero_no_negativo(post_data.get("orden"), default_orden),
+        "respuesta_vf": respuesta_vf,
+        "opciones_slots": opciones_slots,
+    }
+
+
 @login_required
 def panel_editar_examen_view(request, examen_id: int):
     """Editor administrativo de exámenes, preguntas y opciones de respuesta."""
@@ -1154,9 +1183,12 @@ def panel_editar_examen_view(request, examen_id: int):
         id=examen_id,
     )
     curso = examen.curso or examen.modulo.curso
+    borrador_pregunta = None
+    edicion_fallida = None
 
     if request.method == "POST":
         action = (request.POST.get("action") or "").strip()
+        hay_error_formulario = False
 
         if action == "actualizar_examen":
             titulo = (request.POST.get("titulo") or "").strip()[:255]
@@ -1194,10 +1226,14 @@ def panel_editar_examen_view(request, examen_id: int):
 
             if not texto:
                 messages.error(request, "El enunciado de la pregunta es obligatorio.")
+                borrador_pregunta = _extraer_borrador_pregunta(request.POST)
+                hay_error_formulario = True
             else:
                 opciones, err = _parsear_opciones_pregunta(tipo, request.POST)
                 if err:
                     messages.error(request, err)
+                    borrador_pregunta = _extraer_borrador_pregunta(request.POST)
+                    hay_error_formulario = True
                 else:
                     if orden_raw.isdigit():
                         orden = int(orden_raw)
@@ -1235,10 +1271,24 @@ def panel_editar_examen_view(request, examen_id: int):
                 orden_raw = (request.POST.get("orden") or "").strip()
                 if not texto:
                     messages.error(request, "El enunciado de la pregunta no puede quedar vacío.")
+                    edicion_fallida = {
+                        "pregunta_id": pregunta.id,
+                        **_extraer_borrador_pregunta(
+                            request.POST, pregunta.tipo, pregunta.puntos, pregunta.orden
+                        ),
+                    }
+                    hay_error_formulario = True
                 else:
                     opciones, err = _parsear_opciones_pregunta(tipo, request.POST)
                     if err:
                         messages.error(request, err)
+                        edicion_fallida = {
+                            "pregunta_id": pregunta.id,
+                            **_extraer_borrador_pregunta(
+                                request.POST, pregunta.tipo, pregunta.puntos, pregunta.orden
+                            ),
+                        }
+                        hay_error_formulario = True
                     else:
                         with transaction.atomic():
                             pregunta.texto = texto
@@ -1267,7 +1317,19 @@ def panel_editar_examen_view(request, examen_id: int):
                 pregunta.delete()
                 messages.success(request, "Pregunta eliminada del examen.")
 
-        return redirect("panel_editar_examen", examen_id=examen.id)
+        if not hay_error_formulario:
+            return redirect("panel_editar_examen", examen_id=examen.id)
+
+    if borrador_pregunta is None:
+        borrador_pregunta = {
+            "texto": "",
+            "tipo": Pregunta.Tipo.OPCION_UNICA,
+            "puntos": 1,
+            "respuesta_vf": "V",
+            "opciones_slots": [
+                {"num": idx, "texto": "", "es_correcta": False} for idx in range(1, 5)
+            ],
+        }
 
     preguntas_data = []
     for pregunta in examen.preguntas.prefetch_related("opciones").order_by("orden", "id"):
@@ -1287,14 +1349,35 @@ def panel_editar_examen_view(request, examen_id: int):
                 )
             else:
                 opciones_slots.append({"num": idx, "texto": "", "es_correcta": False})
-        preguntas_data.append(
-            {
-                "pregunta": pregunta,
-                "opciones": opciones_lista,
-                "opciones_slots": opciones_slots,
-                "respuesta_vf": respuesta_vf,
-            }
-        )
+
+        if edicion_fallida and edicion_fallida["pregunta_id"] == pregunta.id:
+            preguntas_data.append(
+                {
+                    "pregunta": pregunta,
+                    "opciones": opciones_lista,
+                    "texto_form": edicion_fallida["texto"],
+                    "tipo_form": edicion_fallida["tipo"],
+                    "puntos_form": edicion_fallida["puntos"],
+                    "orden_form": edicion_fallida["orden"],
+                    "opciones_slots": edicion_fallida["opciones_slots"],
+                    "respuesta_vf": edicion_fallida["respuesta_vf"],
+                    "edicion_abierta": True,
+                }
+            )
+        else:
+            preguntas_data.append(
+                {
+                    "pregunta": pregunta,
+                    "opciones": opciones_lista,
+                    "texto_form": pregunta.texto,
+                    "tipo_form": pregunta.tipo,
+                    "puntos_form": pregunta.puntos,
+                    "orden_form": pregunta.orden,
+                    "opciones_slots": opciones_slots,
+                    "respuesta_vf": respuesta_vf,
+                    "edicion_abierta": False,
+                }
+            )
 
     return render(
         request,
@@ -1303,6 +1386,7 @@ def panel_editar_examen_view(request, examen_id: int):
             "examen": examen,
             "curso": curso,
             "preguntas_data": preguntas_data,
+            "borrador_pregunta": borrador_pregunta,
             "tipos_pregunta": Pregunta.Tipo.choices,
         },
     )
