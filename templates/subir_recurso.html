@@ -125,6 +125,14 @@
                 <a href="{% url 'courses:curso_detalle' curso.id %}" class="text-xs font-semibold text-tertiary hover:underline">
                   Vista previa
                 </a>
+                <form method="POST" action="{% url 'subir_recurso' %}" class="inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="duplicar_curso" />
+                  <input type="hidden" name="curso_id" value="{{ curso.id }}" />
+                  <button type="submit" class="px-2.5 py-1 rounded-lg border border-surface-variant text-on-surface text-[11px] font-semibold hover:bg-surface-container">
+                    Duplicar
+                  </button>
+                </form>
                 {% if curso.estado != 'PUBLICADO' %}
                   <form method="POST" action="{% url 'subir_recurso' %}" class="inline">
                     {% csrf_token %}

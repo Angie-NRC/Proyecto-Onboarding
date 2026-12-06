@@ -1,4 +1,5 @@
 import csv
+import json
 from datetime import date
 
 from django.contrib import messages
@@ -7,9 +8,10 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Avg, Count, Q, Sum
-from django.http import HttpResponse, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.http import require_POST
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from courses.services.asignaciones import (
@@ -19,6 +21,13 @@ from courses.services.asignaciones import (
     recalcular_asignaciones_usuario,
     reiniciar_intentos_reprobados_curso,
     reiniciar_progreso_asignacion,
+)
+from courses.services.builder import (
+    duplicar_curso,
+    duplicar_leccion,
+    duplicar_modulo,
+    reordenar_lecciones_modulo,
+    reordenar_modulos_curso,
 )
 from courses.services.lecciones import preparar_contexto_leccion
 from courses.services.progreso import calcular_progreso_curso
@@ -637,6 +646,19 @@ def subir_recurso_view(request):
                 )
             return redirect("subir_recurso")
 
+        if action == "duplicar_curso":
+            curso_id = (request.POST.get("curso_id") or "").strip()
+            if not curso_id.isdigit():
+                messages.error(request, "No se pudo duplicar el curso seleccionado.")
+                return redirect("subir_recurso")
+            curso = get_object_or_404(Curso, id=int(curso_id))
+            copia = duplicar_curso(curso)
+            messages.success(
+                request,
+                f"Se creó una copia en borrador: «{copia.titulo}».",
+            )
+            return redirect("panel_curso_detalle", curso_id=copia.id)
+
         return redirect("subir_recurso")
 
     q = (request.GET.get("q") or "").strip()
@@ -901,6 +923,36 @@ def panel_curso_detalle_view(request, curso_id: int):
                 examen.delete()
                 messages.success(request, f"Examen «{nombre}» eliminado.")
 
+        elif action == "duplicar_curso":
+            copia = duplicar_curso(curso)
+            messages.success(
+                request,
+                f"Curso duplicado en borrador como «{copia.titulo}».",
+            )
+            return redirect("panel_curso_detalle", curso_id=copia.id)
+
+        elif action == "duplicar_modulo":
+            modulo_id = (request.POST.get("modulo_id") or "").strip()
+            if modulo_id.isdigit():
+                modulo = get_object_or_404(Modulo, id=int(modulo_id), curso=curso)
+                copia_mod = duplicar_modulo(modulo)
+                messages.success(
+                    request,
+                    f"Módulo duplicado como «{copia_mod.titulo}».",
+                )
+
+        elif action == "duplicar_leccion":
+            leccion_id = (request.POST.get("leccion_id") or "").strip()
+            if leccion_id.isdigit():
+                leccion = get_object_or_404(
+                    Leccion, id=int(leccion_id), modulo__curso=curso
+                )
+                copia_lec = duplicar_leccion(leccion)
+                messages.success(
+                    request,
+                    f"Lección duplicada como «{copia_lec.titulo}».",
+                )
+
         return redirect("panel_curso_detalle", curso_id=curso.id)
 
     modulos = list(
@@ -973,6 +1025,64 @@ def panel_editar_leccion_view(request, leccion_id: int):
             "preview_ctx": preparar_contexto_leccion(leccion),
         },
     )
+
+
+@login_required
+@require_POST
+def panel_reordenar_estructura_view(request, curso_id: int):
+    """Endpoint JSON para persistir el orden de módulos o lecciones arrastrando en UI."""
+    if not _es_admin_o_instructor(request.user):
+        return HttpResponseForbidden(
+            "No tienes permisos para reordenar cursos."
+        )
+
+    curso = get_object_or_404(Curso, id=curso_id)
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError, TypeError):
+        return JsonResponse({"ok": False, "error": "JSON inválido."}, status=400)
+
+    if not isinstance(payload, dict):
+        return JsonResponse({"ok": False, "error": "Formato inválido."}, status=400)
+
+    tipo = (payload.get("tipo") or "").strip()
+    ids_raw = payload.get("ids")
+    if not isinstance(ids_raw, list) or not all(
+        isinstance(x, int) or (isinstance(x, str) and x.isdigit()) for x in ids_raw
+    ):
+        return JsonResponse(
+            {"ok": False, "error": "Lista de identificadores inválida."}, status=400
+        )
+    ids = [int(x) for x in ids_raw]
+
+    try:
+        if tipo == "modulos":
+            orden = reordenar_modulos_curso(curso, ids)
+        elif tipo == "lecciones":
+            modulo_id = payload.get("modulo_id")
+            if not (
+                isinstance(modulo_id, int)
+                or (isinstance(modulo_id, str) and modulo_id.isdigit())
+            ):
+                return JsonResponse(
+                    {"ok": False, "error": "Módulo inválido."}, status=400
+                )
+            modulo = Modulo.objects.filter(id=int(modulo_id), curso=curso).first()
+            if modulo is None:
+                return JsonResponse(
+                    {"ok": False, "error": "El módulo no pertenece al curso."},
+                    status=400,
+                )
+            orden = reordenar_lecciones_modulo(modulo, ids)
+        else:
+            return JsonResponse(
+                {"ok": False, "error": "Tipo de reordenamiento no soportado."},
+                status=400,
+            )
+    except ValidationError as exc:
+        return JsonResponse({"ok": False, "error": exc.message}, status=400)
+
+    return JsonResponse({"ok": True, "orden": orden})
 
 
 def _parsear_opciones_pregunta(

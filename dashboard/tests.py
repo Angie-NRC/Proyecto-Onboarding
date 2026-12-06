@@ -1,4 +1,5 @@
 from datetime import timedelta
+import json
 import tempfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -779,3 +780,144 @@ class GestionManualAsignacionesTests(TestCase):
                 usuario=self.emp_unidad_2, curso=self.curso
             ).exists()
         )
+
+
+class CourseBuilderDuplicadoYReordenamientoTests(TestCase):
+    def setUp(self):
+        self.unidad = Unidad.objects.create(nombre="Programas")
+        self.pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_builder",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_builder",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+        self.curso = Curso.objects.create(
+            titulo="Ruta Completa",
+            descripcion="Descripción original",
+            es_obligatorio=True,
+            tiempo_estimado_minutos=50,
+            estado=Curso.Estado.PUBLICADO,
+        )
+        self.curso.unidades_objetivo.add(self.unidad)
+        self.curso.paises_objetivo.add(self.pais)
+
+        self.m1 = Modulo.objects.create(curso=self.curso, titulo="Módulo A", orden=1)
+        self.m2 = Modulo.objects.create(curso=self.curso, titulo="Módulo B", orden=2)
+
+        self.l1 = Leccion.objects.create(
+            modulo=self.m1,
+            titulo="Lección 1",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Texto 1",
+            orden=1,
+        )
+        self.l2 = Leccion.objects.create(
+            modulo=self.m1,
+            titulo="Lección 2",
+            tipo=Leccion.Tipo.VIDEO,
+            video_url="https://youtu.be/dQw4w9WgXcQ",
+            orden=2,
+        )
+
+        self.ex_mod = Examen.objects.create(modulo=self.m1, titulo="Quiz M1")
+        p_mod = Pregunta.objects.create(examen=self.ex_mod, texto="¿OK?", orden=1)
+        OpcionRespuesta.objects.create(pregunta=p_mod, texto="Sí", es_correcta=True)
+        OpcionRespuesta.objects.create(pregunta=p_mod, texto="No", es_correcta=False)
+
+        self.ex_final = Examen.objects.create(curso=self.curso, titulo="Examen Final")
+        p_fin = Pregunta.objects.create(examen=self.ex_final, texto="¿Final?", orden=1)
+        OpcionRespuesta.objects.create(pregunta=p_fin, texto="Sí", es_correcta=True)
+        OpcionRespuesta.objects.create(pregunta=p_fin, texto="No", es_correcta=False)
+
+        AsignacionCurso.objects.create(usuario=self.empleado, curso=self.curso)
+
+    def test_duplicar_curso_modulo_leccion_y_reordenar_json(self):
+        # Empleado bloqueado en endpoint de reordenamiento
+        self.client.force_login(self.empleado)
+        resp_403 = self.client.post(
+            reverse("panel_reordenar_estructura", args=[self.curso.id]),
+            data=json.dumps({"tipo": "modulos", "ids": [self.m2.id, self.m1.id]}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_403.status_code, 403)
+
+        self.client.force_login(self.instructor)
+
+        # Reordenar módulos y lecciones vía JSON
+        resp_mod = self.client.post(
+            reverse("panel_reordenar_estructura", args=[self.curso.id]),
+            data=json.dumps({"tipo": "modulos", "ids": [self.m2.id, self.m1.id]}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_mod.status_code, 200)
+        self.assertEqual(resp_mod.json()["orden"], [self.m2.id, self.m1.id])
+        self.m1.refresh_from_db()
+        self.m2.refresh_from_db()
+        self.assertEqual((self.m2.orden, self.m1.orden), (1, 2))
+
+        resp_lec = self.client.post(
+            reverse("panel_reordenar_estructura", args=[self.curso.id]),
+            data=json.dumps(
+                {
+                    "tipo": "lecciones",
+                    "modulo_id": self.m1.id,
+                    "ids": [self.l2.id, self.l1.id],
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_lec.status_code, 200)
+        self.l1.refresh_from_db()
+        self.l2.refresh_from_db()
+        self.assertEqual((self.l2.orden, self.l1.orden), (1, 2))
+
+        # ID ajeno devuelve 400
+        resp_bad = self.client.post(
+            reverse("panel_reordenar_estructura", args=[self.curso.id]),
+            data=json.dumps({"tipo": "modulos", "ids": [999999]}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_bad.status_code, 400)
+
+        # Duplicar curso completo en borrador sin copiar asignaciones
+        resp_dup = self.client.post(
+            reverse("subir_recurso"),
+            {"action": "duplicar_curso", "curso_id": self.curso.id},
+        )
+        copia = Curso.objects.get(titulo="Ruta Completa (Copia)")
+        self.assertRedirects(
+            resp_dup, reverse("panel_curso_detalle", args=[copia.id])
+        )
+        self.assertEqual(copia.estado, Curso.Estado.BORRADOR)
+        self.assertEqual(copia.modulos.count(), 2)
+        self.assertEqual(Leccion.objects.filter(modulo__curso=copia).count(), 2)
+        self.assertEqual(copia.examenes.count(), 1)
+        self.assertEqual(
+            Examen.objects.filter(modulo__curso=copia).count(), 1
+        )
+        self.assertEqual(
+            OpcionRespuesta.objects.filter(pregunta__examen__modulo__curso=copia).count(),
+            2,
+        )
+        self.assertEqual(AsignacionCurso.objects.filter(curso=copia).count(), 0)
+
+        # Duplicar módulo y lección dentro de la copia
+        mod_copia = copia.modulos.get(titulo="Módulo A")
+        self.client.post(
+            reverse("panel_curso_detalle", args=[copia.id]),
+            {"action": "duplicar_modulo", "modulo_id": mod_copia.id},
+        )
+        self.assertTrue(
+            copia.modulos.filter(titulo="Módulo A (Copia)").exists()
+        )
+        lec_copia = mod_copia.lecciones.first()
+        self.client.post(
+            reverse("panel_curso_detalle", args=[copia.id]),
+            {"action": "duplicar_leccion", "leccion_id": lec_copia.id},
+        )
+        self.assertEqual(mod_copia.lecciones.count(), 3)

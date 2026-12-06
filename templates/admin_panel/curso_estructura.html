@@ -29,6 +29,15 @@
         Vista previa
       </a>
 
+      <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="duplicar_curso" />
+        <button type="submit" class="px-4 py-2 border border-surface-variant rounded-xl text-xs font-bold text-on-surface hover:bg-surface-container transition-colors flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[16px]">content_copy</span>
+          Duplicar Curso
+        </button>
+      </form>
+
       {% if curso.estado != 'PUBLICADO' %}
         <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
           {% csrf_token %}
@@ -197,16 +206,26 @@
       </div>
 
       <!-- Lista ordenada de módulos -->
-      <div class="flex flex-col gap-4">
+      <div class="flex items-center justify-between">
+        <p class="text-xs text-on-surface-variant">
+          Arrastra los módulos o lecciones desde <span class="material-symbols-outlined text-[14px] align-middle">drag_indicator</span> para cambiar el orden, o usa las flechas.
+        </p>
+        <span id="estadoReordenamiento" class="text-[11px] font-bold text-green-700 hidden">Orden guardado</span>
+      </div>
+
+      <div id="listaModulosSortable" class="flex flex-col gap-4">
         {% for modulo in modulos %}
-          <section class="bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant shadow-xs flex flex-col gap-4">
+          <section data-modulo-id="{{ modulo.id }}" draggable="true" class="modulo-card bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant shadow-xs flex flex-col gap-4">
             <div class="flex flex-col sm:flex-row justify-between items-start gap-3">
-              <div>
-                <span class="text-[11px] font-bold uppercase tracking-wider text-primary">Módulo {{ modulo.orden }}</span>
-                <h4 class="font-headline font-bold text-base text-on-surface">{{ modulo.titulo }}</h4>
-                {% if modulo.descripcion %}
-                  <p class="text-xs text-on-surface-variant mt-0.5">{{ modulo.descripcion }}</p>
-                {% endif %}
+              <div class="flex items-start gap-2">
+                <span class="material-symbols-outlined text-[18px] text-on-surface-variant cursor-grab mt-0.5 select-none" title="Arrastrar módulo">drag_indicator</span>
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-primary">Módulo {{ modulo.orden }}</span>
+                  <h4 class="font-headline font-bold text-base text-on-surface">{{ modulo.titulo }}</h4>
+                  {% if modulo.descripcion %}
+                    <p class="text-xs text-on-surface-variant mt-0.5">{{ modulo.descripcion }}</p>
+                  {% endif %}
+                </div>
               </div>
 
               <div class="flex items-center gap-1.5 shrink-0">
@@ -226,6 +245,14 @@
                   <input type="hidden" name="direccion" value="bajar" />
                   <button type="submit" title="Bajar módulo" class="p-1.5 rounded-lg border border-surface-variant hover:bg-surface-container text-on-surface-variant">
                     <span class="material-symbols-outlined text-[16px]">arrow_downward</span>
+                  </button>
+                </form>
+                <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="duplicar_modulo" />
+                  <input type="hidden" name="modulo_id" value="{{ modulo.id }}" />
+                  <button type="submit" title="Duplicar módulo" class="p-1.5 rounded-lg border border-surface-variant hover:bg-surface-container text-on-surface-variant">
+                    <span class="material-symbols-outlined text-[16px]">content_copy</span>
                   </button>
                 </form>
                 <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
@@ -269,9 +296,11 @@
                 </span>
               </div>
 
+              <div class="lista-lecciones-sortable flex flex-col gap-2" data-modulo-id="{{ modulo.id }}">
               {% for leccion in modulo.lecciones.all %}
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low border border-surface-variant">
+                <div data-leccion-id="{{ leccion.id }}" draggable="true" class="leccion-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low border border-surface-variant">
                   <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="material-symbols-outlined text-[16px] text-on-surface-variant cursor-grab shrink-0 select-none" title="Arrastrar lección">drag_indicator</span>
                     <span class="material-symbols-outlined text-[18px] text-primary shrink-0">
                       {% if leccion.tipo == 'VIDEO' %}play_circle{% elif leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
                     </span>
@@ -304,6 +333,14 @@
                         <span class="material-symbols-outlined text-[15px]">arrow_downward</span>
                       </button>
                     </form>
+                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="action" value="duplicar_leccion" />
+                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                      <button type="submit" title="Duplicar lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-on-surface hover:bg-surface-container">
+                        Duplicar
+                      </button>
+                    </form>
                     <a href="{% url 'courses:leccion_detalle' leccion.id %}" title="Ver lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-tertiary hover:bg-surface-container">
                       Ver
                     </a>
@@ -323,6 +360,7 @@
               {% empty %}
                 <p class="text-xs text-on-surface-variant italic">Aún no hay lecciones en este módulo.</p>
               {% endfor %}
+              </div>
 
               <!-- Formulario interactivo para agregar lección polimórfica -->
               <details class="bg-surface-container-low rounded-xl p-3 border border-dashed border-surface-variant mt-1">
@@ -517,5 +555,84 @@
       });
     }
   });
+
+  (function () {
+    const endpoint = "{% url 'panel_reordenar_estructura' curso.id %}";
+    const indicador = document.getElementById('estadoReordenamiento');
+    const csrfInput = document.querySelector('[name="csrfmiddlewaretoken"]');
+    const csrfToken = csrfInput ? csrfInput.value : '';
+
+    function notificarGuardado() {
+      if (!indicador) return;
+      indicador.classList.remove('hidden');
+      setTimeout(function () {
+        indicador.classList.add('hidden');
+      }, 2000);
+    }
+
+    function enviarOrden(payload) {
+      return fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify(payload),
+      }).then(function (resp) {
+        if (resp.ok) notificarGuardado();
+      });
+    }
+
+    function activarSortable(contenedor, selectorItem, onReorder) {
+      if (!contenedor) return;
+      let arrastrado = null;
+
+      contenedor.querySelectorAll(':scope > ' + selectorItem).forEach(function (item) {
+        item.addEventListener('dragstart', function (ev) {
+          arrastrado = item;
+          item.classList.add('opacity-60');
+          ev.stopPropagation();
+        });
+        item.addEventListener('dragend', function () {
+          item.classList.remove('opacity-60');
+          arrastrado = null;
+        });
+        item.addEventListener('dragover', function (ev) {
+          if (!arrastrado || arrastrado === item || arrastrado.parentElement !== contenedor) return;
+          ev.preventDefault();
+          const rect = item.getBoundingClientRect();
+          const despues = ev.clientY > rect.top + rect.height / 2;
+          contenedor.insertBefore(arrastrado, despues ? item.nextSibling : item);
+        });
+        item.addEventListener('drop', function (ev) {
+          if (!arrastrado || arrastrado.parentElement !== contenedor) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          onReorder(contenedor);
+        });
+      });
+    }
+
+    const contModulos = document.getElementById('listaModulosSortable');
+    activarSortable(contModulos, '.modulo-card', function (cont) {
+      const ids = Array.from(cont.querySelectorAll(':scope > .modulo-card')).map(function (el) {
+        return parseInt(el.dataset.moduloId, 10);
+      });
+      enviarOrden({ tipo: 'modulos', ids: ids });
+    });
+
+    document.querySelectorAll('.lista-lecciones-sortable').forEach(function (cont) {
+      activarSortable(cont, '.leccion-card', function (c) {
+        const ids = Array.from(c.querySelectorAll(':scope > .leccion-card')).map(function (el) {
+          return parseInt(el.dataset.leccionId, 10);
+        });
+        enviarOrden({
+          tipo: 'lecciones',
+          modulo_id: parseInt(c.dataset.moduloId, 10),
+          ids: ids,
+        });
+      });
+    });
+  })();
 </script>
 {% endblock %}
