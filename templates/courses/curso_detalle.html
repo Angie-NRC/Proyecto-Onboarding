@@ -41,6 +41,11 @@
             Inscribirme al Curso
           </button>
         </form>
+      {% elif progreso_curso.curso_completado or asignacion and asignacion.estado == 'COMPLETADO' %}
+        <a href="{% url 'courses:constancia_curso' curso.id %}" class="px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white text-xs font-bold rounded-xl transition-colors shrink-0 inline-flex items-center gap-1.5 shadow-xs">
+          <span class="material-symbols-outlined text-[18px]">workspace_premium</span>
+          <span>Ver Constancia</span>
+        </a>
       {% endif %}
     </div>
 

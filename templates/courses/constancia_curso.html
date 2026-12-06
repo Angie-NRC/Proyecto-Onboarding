@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block title %}Constancia: {{ curso.titulo }} - NRC Training Portal{% endblock %}
+{% block header_title %}Constancia de Finalización{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto w-full flex flex-col gap-6 pb-16">
+  <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <a href="{% url 'courses:curso_detalle' curso.id %}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline">
+      <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+      Volver al curso
+    </a>
+    <button
+      type="button"
+      onclick="window.print()"
+      class="px-5 py-2.5 bg-primary-container hover:bg-primary text-white text-xs font-bold rounded-xl shadow-sm flex items-center gap-2 transition-colors"
+    >
+      <span class="material-symbols-outlined text-[18px]">print</span>
+      Imprimir / Guardar PDF
+    </button>
+  </div>
+
+  <!-- Documento de constancia -->
+  <section class="bg-white rounded-3xl border-4 border-primary/20 shadow-md p-8 sm:p-12 relative overflow-hidden">
+    <div class="border-2 border-primary/15 rounded-2xl p-6 sm:p-10 flex flex-col items-center text-center gap-6">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 bg-primary-container rounded-xl flex items-center justify-center text-white font-headline font-bold text-xl shadow-sm">
+          NRC
+        </div>
+        <div class="text-left">
+          <p class="font-headline font-bold text-lg text-primary leading-tight">Consejo Noruego para Refugiados</p>
+          <p class="text-xs text-on-surface-variant font-semibold uppercase tracking-wider">Portal Corporativo de Onboarding y Formación</p>
+        </div>
+      </div>
+
+      <div class="space-y-2 pt-2">
+        <p class="text-xs font-bold uppercase tracking-[0.2em] text-primary">Constancia de Finalización</p>
+        <h2 class="font-headline font-bold text-2xl sm:text-3xl text-on-surface">Se otorga el presente reconocimiento a</h2>
+      </div>
+
+      <div class="py-2 border-b-2 border-primary-container/40 w-full max-w-lg">
+        <p class="font-headline font-extrabold text-3xl sm:text-4xl text-primary">
+          {{ titular.get_full_name|default:titular.username }}
+        </p>
+        {% if titular.cargo or titular.unidad %}
+          <p class="text-xs text-secondary font-medium mt-1">
+            {{ titular.cargo|default:"Colaborador" }}{% if titular.unidad %} · {{ titular.unidad.nombre }}{% endif %}{% if titular.pais %} ({{ titular.pais.nombre }}){% endif %}
+          </p>
+        {% endif %}
+      </div>
+
+      <div class="max-w-xl space-y-2">
+        <p class="text-sm text-on-surface-variant">
+          Por haber completado satisfactoriamente la totalidad de los módulos, lecciones y evaluaciones requeridas del curso:
+        </p>
+        <h3 class="font-headline font-bold text-xl sm:text-2xl text-on-surface">
+          «{{ curso.titulo }}»
+        </h3>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full max-w-xl pt-4 text-xs">
+        <div class="bg-surface-container-low rounded-xl p-3 border border-surface-variant">
+          <p class="text-on-surface-variant uppercase font-bold text-[10px]">Lecciones completadas</p>
+          <p class="font-headline font-bold text-base text-on-surface mt-0.5">{{ progreso.lecciones_completadas }} / {{ progreso.lecciones_totales }}</p>
+        </div>
+        <div class="bg-surface-container-low rounded-xl p-3 border border-surface-variant">
+          <p class="text-on-surface-variant uppercase font-bold text-[10px]">Fecha de finalización</p>
+          <p class="font-headline font-bold text-base text-on-surface mt-0.5">{{ fecha_finalizacion|date:"d/m/Y" }}</p>
+        </div>
+        <div class="bg-surface-container-low rounded-xl p-3 border border-surface-variant">
+          <p class="text-on-surface-variant uppercase font-bold text-[10px]">Folio de verificación</p>
+          <p class="font-headline font-bold text-base text-primary mt-0.5">{{ folio }}</p>
+        </div>
+      </div>
+
+      <p class="text-[11px] text-secondary pt-4 border-t border-surface-variant w-full">
+        Documento emitido automáticamente por el sistema NRC Training Portal · Folio {{ folio }}
+      </p>
+    </div>
+  </section>
+</div>
+{% endblock %}

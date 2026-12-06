@@ -139,9 +139,16 @@
               </span>
             </td>
             <td class="py-3.5 px-6 text-right">
-              <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="px-3 py-1 bg-primary-container text-white rounded font-bold hover:bg-primary">
-                Abrir
-              </a>
+              <div class="inline-flex items-center gap-1.5">
+                {% if item.asignacion.estado == 'COMPLETADO' %}
+                  <a href="{% url 'courses:constancia_curso' item.curso.id %}" class="px-2.5 py-1 bg-green-600 text-white rounded font-bold hover:bg-green-700">
+                    Constancia
+                  </a>
+                {% endif %}
+                <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="px-3 py-1 bg-primary-container text-white rounded font-bold hover:bg-primary">
+                  Abrir
+                </a>
+              </div>
             </td>
           </tr>
           {% empty %}

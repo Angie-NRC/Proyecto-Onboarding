@@ -5,6 +5,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from courses.services.asignaciones import (
@@ -592,3 +593,89 @@ class LeccionViewsTests(TestCase):
                 usuario=self.empleado, leccion=self.l_doc, completado=True
             ).exists()
         )
+
+
+class NavegacionYConstanciaTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_const",
+            first_name="Sofía",
+            last_name="Lara",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+            cargo="Especialista",
+        )
+        self.otro_emp = CustomUser.objects.create_user(
+            username="emp_ajeno",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_const",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+        self.curso = Curso.objects.create(
+            titulo="Inducción Humanitaria",
+            estado=Curso.Estado.PUBLICADO,
+            tiempo_estimado_minutos=30,
+        )
+        self.modulo = Modulo.objects.create(curso=self.curso, titulo="M1", orden=1)
+        self.leccion = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="Principios",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Texto base",
+            orden=1,
+        )
+
+    def test_drawer_movil_y_constancia_curso_completado(self):
+        self.client.force_login(self.empleado)
+
+        # Drawer móvil y rol en cabecera
+        resp_det = self.client.get(
+            reverse("courses:curso_detalle", args=[self.curso.id])
+        )
+        self.assertEqual(resp_det.status_code, 200)
+        self.assertContains(resp_det, 'id="mobileSidebar"')
+        self.assertContains(resp_det, 'id="mobileMenuBtn"')
+        self.assertContains(resp_det, "Empleado")
+
+        # Si aún no completa el curso, constancia redirige al detalle
+        resp_pend = self.client.get(
+            reverse("courses:constancia_curso", args=[self.curso.id])
+        )
+        self.assertRedirects(
+            resp_pend, reverse("courses:curso_detalle", args=[self.curso.id])
+        )
+
+        # Completar lección habilita la constancia imprimible
+        ProgresoLeccion.objects.create(
+            usuario=self.empleado,
+            leccion=self.leccion,
+            completado=True,
+            fecha_completado=timezone.now(),
+        )
+        resp_ok = self.client.get(
+            reverse("courses:constancia_curso", args=[self.curso.id])
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertContains(resp_ok, f"NRC-{self.curso.id:03d}-{self.empleado.id:04d}")
+        self.assertContains(resp_ok, "Sofía Lara")
+
+        # Empleado no puede consultar constancia ajena (403)
+        self.client.force_login(self.otro_emp)
+        resp_403 = self.client.get(
+            reverse("courses:constancia_curso", args=[self.curso.id]),
+            {"usuario_id": self.empleado.id},
+        )
+        self.assertEqual(resp_403.status_code, 403)
+
+        # Instructor sí puede consultar la constancia de un colaborador
+        self.client.force_login(self.instructor)
+        resp_inst = self.client.get(
+            reverse("courses:constancia_curso", args=[self.curso.id]),
+            {"usuario_id": self.empleado.id},
+        )
+        self.assertEqual(resp_inst.status_code, 200)
+        self.assertContains(resp_inst, f"NRC-{self.curso.id:03d}-{self.empleado.id:04d}")

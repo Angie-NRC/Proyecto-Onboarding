@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
 from django.http import HttpResponseForbidden
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from courses.models import AsignacionCurso, Curso, Leccion, ProgresoLeccion
@@ -331,3 +332,81 @@ def completar_leccion_view(request, leccion_id: int):
                 return redirect("courses:leccion_detalle", leccion_id=primera_lec.id)
 
     return redirect("courses:curso_detalle", curso_id=curso.id)
+
+
+@login_required
+def constancia_curso_view(request, curso_id: int):
+    """Genera una constancia imprimible de finalización cuando el curso está completado."""
+    curso = get_object_or_404(Curso, id=curso_id)
+    usuario_id_param = (request.GET.get("usuario_id") or "").strip()
+
+    if usuario_id_param and usuario_id_param != str(request.user.id):
+        if not _es_admin_o_instructor(request.user):
+            return HttpResponseForbidden(
+                "No tienes permisos para consultar la constancia de otro colaborador."
+            )
+        if not usuario_id_param.isdigit():
+            return HttpResponseForbidden("Identificador de colaborador inválido.")
+        titular = get_object_or_404(CustomUser, id=int(usuario_id_param))
+    else:
+        titular = request.user
+
+    if not usuario_puede_ver_curso(titular, curso) and not _es_admin_o_instructor(
+        request.user
+    ):
+        return HttpResponseForbidden("No tienes permisos para acceder a este curso.")
+
+    progreso = calcular_progreso_curso(titular, curso)
+    asignacion = AsignacionCurso.objects.filter(usuario=titular, curso=curso).first()
+    completado = bool(
+        progreso["curso_completado"]
+        or (asignacion and asignacion.estado == AsignacionCurso.Estado.COMPLETADO)
+    )
+
+    if not completado:
+        messages.warning(
+            request,
+            "Debes completar todas las lecciones y aprobar los exámenes del curso para obtener la constancia.",
+        )
+        return redirect("courses:curso_detalle", curso_id=curso.id)
+
+    ultima_leccion_dt = (
+        ProgresoLeccion.objects.filter(
+            usuario=titular,
+            leccion__modulo__curso=curso,
+            completado=True,
+            fecha_completado__isnull=False,
+        )
+        .order_by("-fecha_completado")
+        .values_list("fecha_completado", flat=True)
+        .first()
+    )
+    ultimo_examen_dt = (
+        IntentoExamen.objects.filter(
+            usuario=titular, aprobado=True, fecha_finalizacion__isnull=False
+        )
+        .filter(Q(examen__curso=curso) | Q(examen__modulo__curso=curso))
+        .order_by("-fecha_finalizacion")
+        .values_list("fecha_finalizacion", flat=True)
+        .first()
+    )
+    fechas_dt = [dt for dt in (ultima_leccion_dt, ultimo_examen_dt) if dt is not None]
+    fecha_finalizacion = (
+        timezone.localtime(max(fechas_dt)).date()
+        if fechas_dt
+        else timezone.localdate()
+    )
+    folio = f"NRC-{curso.id:03d}-{titular.id:04d}"
+
+    return render(
+        request,
+        "courses/constancia_curso.html",
+        {
+            "curso": curso,
+            "titular": titular,
+            "asignacion": asignacion,
+            "progreso": progreso,
+            "folio": folio,
+            "fecha_finalizacion": fecha_finalizacion,
+        },
+    )

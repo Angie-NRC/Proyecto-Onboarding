@@ -52,8 +52,76 @@
 </head>
 <body class="bg-surface text-on-surface font-sans h-full flex overflow-hidden antialiased">
 
+  <!-- OVERLAY Y DRAWER LATERAL MÓVIL -->
+  <div id="mobileMenuOverlay" class="fixed inset-0 bg-black/40 z-40 hidden md:hidden print:hidden" aria-hidden="true"></div>
+  <aside id="mobileSidebar" class="fixed inset-y-0 left-0 z-50 w-72 bg-surface-container border-r border-surface-variant py-6 px-4 flex flex-col transform -translate-x-full transition-transform duration-200 md:hidden print:hidden" aria-label="Menú móvil">
+    <div class="flex items-center justify-between px-2 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-base shadow-sm">
+          NRC
+        </div>
+        <div class="flex flex-col">
+          <span class="font-headline font-bold text-base leading-tight text-primary">
+            {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}NRC Training{% else %}NRC Portal{% endif %}
+          </span>
+          <span class="text-[11px] text-on-surface-variant font-medium">
+            {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}Administración{% else %}Inducción{% endif %}
+          </span>
+        </div>
+      </div>
+      <button id="mobileMenuCloseBtn" type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-variant" aria-label="Cerrar menú">
+        <span class="material-symbols-outlined text-[22px]">close</span>
+      </button>
+    </div>
+
+    <nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+      <a href="{% url 'dashboard' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'dashboard' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">dashboard</span>
+        <span>Inicio</span>
+      </a>
+      <a href="{% url 'mi_progreso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'mi_progreso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">school</span>
+        <span>Mi Progreso</span>
+      </a>
+      <a href="{% url 'catalogo' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'catalogo' or request.resolver_match.url_name == 'curso_detalle' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+        <span class="material-symbols-outlined text-[22px]">menu_book</span>
+        <span>Catálogo de Cursos</span>
+      </a>
+      {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}
+      <div class="pt-3 mt-2 border-t border-surface-variant">
+        <p class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-on-surface-variant/70">Gestión</p>
+        <a href="{% url 'reportes_admin' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'reportes_admin' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+          <span class="material-symbols-outlined text-[22px]">analytics</span>
+          <span>Reportes</span>
+        </a>
+        <a href="{% url 'subir_recurso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'subir_recurso' or request.resolver_match.url_name == 'gestion_cursos' or request.resolver_match.url_name == 'panel_curso_detalle' or request.resolver_match.url_name == 'panel_editar_leccion' or request.resolver_match.url_name == 'panel_editar_examen' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+          <span class="material-symbols-outlined text-[22px]">folder_open</span>
+          <span>Gestión de Cursos</span>
+        </a>
+        {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' %}
+        <a href="{% url 'gestion_usuarios' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'gestion_usuarios' or request.resolver_match.url_name == 'usuarios_admin' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
+          <span class="material-symbols-outlined text-[22px]">groups</span>
+          <span>Usuarios</span>
+        </a>
+        {% endif %}
+        <a href="/admin/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant text-on-surface-variant">
+          <span class="material-symbols-outlined text-[22px]">admin_panel_settings</span>
+          <span>Django Admin</span>
+        </a>
+      </div>
+      {% endif %}
+    </nav>
+
+    <div class="mt-auto pt-4 border-t border-surface-variant flex flex-col gap-2">
+      <a href="{% url 'logout' %}" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-on-surface-variant hover:text-red-600 hover:bg-red-50 transition-colors">
+        <span class="material-symbols-outlined text-[20px]">logout</span>
+        <span>Cerrar Sesión</span>
+      </a>
+    </div>
+  </aside>
+
   <!-- BARRA LATERAL / SIDEBAR DE NAVEGACIÓN -->
-  <aside class="hidden md:flex flex-col h-screen w-64 bg-surface-container border-r border-surface-variant py-6 px-4 shrink-0 select-none">
+  <aside class="hidden md:flex flex-col h-screen w-64 bg-surface-container border-r border-surface-variant py-6 px-4 shrink-0 select-none print:hidden">
     <!-- Logotipo NRC y Título -->
     <div class="flex items-center gap-3 px-2 mb-8">
       <div class="w-10 h-10 bg-primary-container rounded-lg flex items-center justify-center text-white font-headline font-bold text-lg shadow-sm">
@@ -126,14 +194,22 @@
   <!-- CONTENEDOR DE CONTENIDO -->
   <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
     <!-- Topbar Superior -->
-    <header class="bg-white border-b border-surface-variant px-6 h-16 flex items-center justify-between shrink-0 shadow-2xs">
-      <h1 class="font-headline font-bold text-lg md:text-xl text-primary">
-        {% block header_title %}NRC Training Portal{% endblock %}
-      </h1>
+    <header class="bg-white border-b border-surface-variant px-4 md:px-6 h-16 flex items-center justify-between shrink-0 shadow-2xs print:hidden">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="mobileMenuBtn" type="button" class="md:hidden p-2 -ml-1 rounded-lg text-on-surface-variant hover:bg-surface-container" aria-label="Abrir menú de navegación" aria-expanded="false" aria-controls="mobileSidebar">
+          <span class="material-symbols-outlined text-[24px]">menu</span>
+        </button>
+        <h1 class="font-headline font-bold text-lg md:text-xl text-primary truncate">
+          {% block header_title %}NRC Training Portal{% endblock %}
+        </h1>
+      </div>
 
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-3 shrink-0">
         {% if request.user.is_authenticated %}
-          <span class="text-xs text-secondary font-medium">
+          <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-surface-container text-on-surface-variant border border-surface-variant">
+            {{ request.user.get_rol_display }}
+          </span>
+          <span class="hidden sm:inline text-xs text-secondary font-medium">
             {{ request.user.get_full_name|default:request.user.username }}
           </span>
           <div class="w-8 h-8 rounded-full bg-primary-container text-white flex items-center justify-center font-bold text-xs shadow-2xs">
@@ -146,12 +222,15 @@
     </header>
 
     <!-- Contenido Inyectado -->
-    <main class="flex-1 overflow-y-auto p-6 md:p-8 bg-surface">
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 bg-surface">
       {% if messages %}
-        <div class="max-w-[1200px] mx-auto mb-6 flex flex-col gap-2">
+        <div class="max-w-[1200px] mx-auto mb-6 flex flex-col gap-2 print:hidden">
           {% for message in messages %}
-            <div class="text-sm px-4 py-3 rounded-xl border {% if message.tags == 'error' %}bg-red-50 text-red-700 border-red-200{% elif message.tags == 'success' %}bg-green-50 text-green-800 border-green-200{% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
-              {{ message }}
+            <div data-alert-box class="text-sm px-4 py-3 rounded-xl border flex items-center justify-between gap-3 {% if message.tags == 'error' %}bg-red-50 text-red-700 border-red-200{% elif message.tags == 'success' %}bg-green-50 text-green-800 border-green-200{% elif message.tags == 'warning' %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
+              <span>{{ message }}</span>
+              <button type="button" data-dismiss-alert aria-label="Cerrar alerta" class="text-current opacity-60 hover:opacity-100 font-bold px-1 leading-none">
+                ×
+              </button>
             </div>
           {% endfor %}
         </div>
@@ -159,6 +238,36 @@
       {% block content %}{% endblock %}
     </main>
   </div>
+
+  <script>
+    (function () {
+      const btnAbrir = document.getElementById('mobileMenuBtn');
+      const btnCerrar = document.getElementById('mobileMenuCloseBtn');
+      const drawer = document.getElementById('mobileSidebar');
+      const overlay = document.getElementById('mobileMenuOverlay');
+
+      function setMenuAbierto(abierto) {
+        if (!drawer || !overlay || !btnAbrir) return;
+        drawer.classList.toggle('-translate-x-full', !abierto);
+        overlay.classList.toggle('hidden', !abierto);
+        btnAbrir.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+      }
+
+      if (btnAbrir) btnAbrir.addEventListener('click', function () { setMenuAbierto(true); });
+      if (btnCerrar) btnCerrar.addEventListener('click', function () { setMenuAbierto(false); });
+      if (overlay) overlay.addEventListener('click', function () { setMenuAbierto(false); });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') setMenuAbierto(false);
+      });
+
+      document.querySelectorAll('[data-dismiss-alert]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const box = btn.closest('[data-alert-box]');
+          if (box) box.remove();
+        });
+      });
+    })();
+  </script>
 
   {% block extra_scripts %}{% endblock %}
 </body>
