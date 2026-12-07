@@ -945,3 +945,382 @@ class CourseBuilderDuplicadoYReordenamientoTests(TestCase):
             {"action": "duplicar_leccion", "leccion_id": lec_copia.id},
         )
         self.assertEqual(mod_copia.lecciones.count(), 3)
+
+
+class ViajeCompletoEmpleadoE2ETests(TestCase):
+    def setUp(self):
+        self.pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.unidad = Unidad.objects.create(nombre="Sistemas e ICT")
+        MapeoUnidadAzure.objects.create(texto_azure="ICT", unidad=self.unidad)
+        MapeoPaisAzure.objects.create(texto_azure="Colombia", pais=self.pais)
+
+        self.curso = Curso.objects.create(
+            titulo="Inducción Integral Corporativa",
+            descripcion="Ruta obligatoria completa",
+            es_obligatorio=True,
+            tiempo_estimado_minutos=45,
+            estado=Curso.Estado.PUBLICADO,
+        )
+        self.curso.unidades_objetivo.add(self.unidad)
+        self.curso.paises_objetivo.add(self.pais)
+
+        self.mod1 = Modulo.objects.create(curso=self.curso, titulo="Módulo 1 Base", orden=1)
+        self.mod2 = Modulo.objects.create(curso=self.curso, titulo="Módulo 2 Cierre", orden=2)
+
+        self.lec_video = Leccion.objects.create(
+            modulo=self.mod1,
+            titulo="Video Bienvenida",
+            tipo=Leccion.Tipo.VIDEO,
+            video_url="https://youtu.be/dQw4w9WgXcQ",
+            duracion_minutos=10,
+            orden=1,
+        )
+        self.lec_lectura = Leccion.objects.create(
+            modulo=self.mod1,
+            titulo="Lectura Código Ético",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="### Principios\n\n- Integridad",
+            duracion_minutos=15,
+            orden=2,
+        )
+        self.lec_doc = Leccion(
+            modulo=self.mod1,
+            titulo="Manual PDF",
+            tipo=Leccion.Tipo.DOCUMENTO,
+            duracion_minutos=10,
+            orden=3,
+        )
+        self.lec_doc.archivo_documento.name = "lecciones/documentos/manual_e2e.pdf"
+        self.lec_doc.save()
+
+        self.lec_mod2 = Leccion.objects.create(
+            modulo=self.mod2,
+            titulo="Cierre Operativo",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Lineamientos finales",
+            duracion_minutos=10,
+            orden=1,
+        )
+
+        self.ex_mod1 = Examen.objects.create(
+            modulo=self.mod1,
+            titulo="Evaluación Módulo 1",
+            puntaje_minimo_aprobacion=80,
+            max_intentos=2,
+        )
+        self.p_mod1 = Pregunta.objects.create(
+            examen=self.ex_mod1,
+            texto="¿Cuál es la regla principal?",
+            tipo=Pregunta.Tipo.OPCION_UNICA,
+            orden=1,
+        )
+        self.op_m1_ok = OpcionRespuesta.objects.create(
+            pregunta=self.p_mod1, texto="Política oficial correcta", es_correcta=True
+        )
+        self.op_m1_err = OpcionRespuesta.objects.create(
+            pregunta=self.p_mod1, texto="Ignorar lineamiento", es_correcta=False
+        )
+
+        self.ex_final = Examen.objects.create(
+            curso=self.curso,
+            titulo="Evaluación Final Curso",
+            puntaje_minimo_aprobacion=70,
+            max_intentos=2,
+        )
+        self.p_fin = Pregunta.objects.create(
+            examen=self.ex_final,
+            texto="¿Confirmas el compromiso?",
+            tipo=Pregunta.Tipo.VERDADERO_FALSO,
+            orden=1,
+        )
+        self.op_fin_ok = OpcionRespuesta.objects.create(
+            pregunta=self.p_fin, texto="Verdadero", es_correcta=True
+        )
+        OpcionRespuesta.objects.create(
+            pregunta=self.p_fin, texto="Falso", es_correcta=False
+        )
+
+    @override_settings(AZURE_MOCK_LOGIN=True)
+    def test_viaje_completo_colaborador_hasta_constancia(self):
+        # 1. Login Microsoft simulado sincroniza perfil y asigna curso obligatorio
+        resp_login = self.client.post(
+            reverse("users:microsoft_mock"), {"profile_key": "empleado"}
+        )
+        self.assertRedirects(resp_login, reverse("dashboard"))
+        colaborador = CustomUser.objects.get(azure_oid="mock-oid-empleado-001")
+        self.assertEqual(colaborador.unidad, self.unidad)
+        self.assertEqual(colaborador.pais, self.pais)
+
+        resp_dash = self.client.get(reverse("dashboard"))
+        self.assertContains(resp_dash, "Inducción Integral Corporativa")
+
+        # 2. Módulo 2 bloqueado antes de aprobar Módulo 1
+        resp_bloq = self.client.get(
+            reverse("courses:leccion_detalle", args=[self.lec_mod2.id])
+        )
+        self.assertRedirects(
+            resp_bloq, reverse("courses:curso_detalle", args=[self.curso.id])
+        )
+
+        # 3. Completar Video, Lectura y PDF del Módulo 1
+        for lec in (self.lec_video, self.lec_lectura):
+            self.assertEqual(
+                self.client.get(reverse("courses:leccion_detalle", args=[lec.id])).status_code,
+                200,
+            )
+            self.client.post(reverse("courses:completar_leccion", args=[lec.id]))
+
+        self.assertEqual(
+            self.client.get(reverse("courses:leccion_detalle", args=[self.lec_doc.id])).status_code,
+            200,
+        )
+        resp_fin_m1 = self.client.post(
+            reverse("courses:completar_leccion", args=[self.lec_doc.id])
+        )
+        self.assertRedirects(
+            resp_fin_m1, reverse("quizzes:presentar_examen", args=[self.ex_mod1.id])
+        )
+        asign = AsignacionCurso.objects.get(usuario=colaborador, curso=self.curso)
+        self.assertEqual(asign.estado, AsignacionCurso.Estado.EN_PROCESO)
+
+        # 4. Primer intento reprobado: no revela respuesta correcta y Módulo 2 sigue bloqueado
+        self.assertEqual(
+            self.client.get(reverse("quizzes:presentar_examen", args=[self.ex_mod1.id])).status_code,
+            200,
+        )
+        resp_i1 = self.client.post(
+            reverse("quizzes:presentar_examen", args=[self.ex_mod1.id]),
+            {f"pregunta_{self.p_mod1.id}": str(self.op_m1_err.id)},
+        )
+        intento1 = IntentoExamen.objects.get(
+            usuario=colaborador, examen=self.ex_mod1, numero_intento=1
+        )
+        self.assertRedirects(
+            resp_i1, reverse("quizzes:resultado_intento", args=[intento1.id])
+        )
+        self.assertFalse(intento1.aprobado)
+        resp_res1 = self.client.get(reverse("quizzes:resultado_intento", args=[intento1.id]))
+        self.assertNotContains(resp_res1, "Política oficial correcta")
+        self.assertEqual(
+            self.client.get(reverse("courses:leccion_detalle", args=[self.lec_mod2.id])).status_code,
+            302,
+        )
+
+        # 5. Segundo intento aprobado desbloquea Módulo 2
+        self.client.get(reverse("quizzes:presentar_examen", args=[self.ex_mod1.id]))
+        self.client.post(
+            reverse("quizzes:presentar_examen", args=[self.ex_mod1.id]),
+            {f"pregunta_{self.p_mod1.id}": str(self.op_m1_ok.id)},
+        )
+        self.assertEqual(
+            self.client.get(reverse("courses:leccion_detalle", args=[self.lec_mod2.id])).status_code,
+            200,
+        )
+
+        # 6. Completar Módulo 2 y aprobar examen final -> COMPLETADO + Constancia 200
+        self.client.post(reverse("courses:completar_leccion", args=[self.lec_mod2.id]))
+        self.client.get(reverse("quizzes:presentar_examen", args=[self.ex_final.id]))
+        self.client.post(
+            reverse("quizzes:presentar_examen", args=[self.ex_final.id]),
+            {f"pregunta_{self.p_fin.id}": str(self.op_fin_ok.id)},
+        )
+
+        asign.refresh_from_db()
+        self.assertEqual(asign.estado, AsignacionCurso.Estado.COMPLETADO)
+        resp_prog = self.client.get(reverse("mi_progreso"))
+        self.assertContains(resp_prog, "100%")
+        resp_const = self.client.get(
+            reverse("courses:constancia_curso", args=[self.curso.id])
+        )
+        self.assertEqual(resp_const.status_code, 200)
+        self.assertContains(
+            resp_const, f"NRC-{self.curso.id:03d}-{colaborador.id:04d}"
+        )
+
+
+class ViajeCompletoAdministradorE2ETests(TestCase):
+    def setUp(self):
+        self.pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.unidad = Unidad.objects.create(nombre="Talento Humano")
+        self.admin = CustomUser.objects.create_user(
+            username="admin_e2e",
+            password="Password123!",
+            rol=CustomUser.Rol.ADMIN,
+            is_staff=True,
+        )
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_objetivo_e2e",
+            first_name="Andrea",
+            last_name="Pérez",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+            unidad=self.unidad,
+            pais=self.pais,
+        )
+
+    def test_viaje_completo_administrador_contenido_y_cumplimiento(self):
+        self.client.force_login(self.admin)
+
+        # 1. Crear curso obligatorio en BORRADOR
+        self.client.post(
+            reverse("subir_recurso"),
+            {
+                "action": "crear_curso",
+                "titulo": "Gestión de Emergencias",
+                "descripcion": "Protocolo operativo",
+                "tiempo_estimado_minutos": "40",
+                "estado": Curso.Estado.BORRADOR,
+                "es_obligatorio": "on",
+                "unidades_objetivo": [str(self.unidad.id)],
+                "paises_objetivo": [str(self.pais.id)],
+            },
+        )
+        curso = Curso.objects.get(titulo="Gestión de Emergencias")
+
+        # 2. Crear 2 módulos y reordenarlos por JSON
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "crear_modulo", "titulo": "Módulo Inicial"},
+        )
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "crear_modulo", "titulo": "Módulo Respuesta"},
+        )
+        m1 = Modulo.objects.get(curso=curso, titulo="Módulo Inicial")
+        m2 = Modulo.objects.get(curso=curso, titulo="Módulo Respuesta")
+        resp_ord = self.client.post(
+            reverse("panel_reordenar_estructura", args=[curso.id]),
+            data=json.dumps({"tipo": "modulos", "ids": [m2.id, m1.id]}),
+            content_type="application/json",
+        )
+        self.assertEqual(resp_ord.status_code, 200)
+
+        # 3. Añadir VIDEO, LECTURA y DOCUMENTO PDF
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {
+                "action": "crear_leccion",
+                "modulo_id": m1.id,
+                "titulo": "Video Protocolo",
+                "tipo": Leccion.Tipo.VIDEO,
+                "video_url": "https://vimeo.com/987654321",
+                "duracion_minutos": "10",
+            },
+        )
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {
+                "action": "crear_leccion",
+                "modulo_id": m1.id,
+                "titulo": "Lectura Seguridad",
+                "tipo": Leccion.Tipo.LECTURA,
+                "contenido_texto": "## Evacuación\n\n- Punto de encuentro",
+                "duracion_minutos": "10",
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                pdf_file = SimpleUploadedFile(
+                    "protocolo_e2e.pdf",
+                    b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF",
+                    content_type="application/pdf",
+                )
+                self.client.post(
+                    reverse("panel_curso_detalle", args=[curso.id]),
+                    {
+                        "action": "crear_leccion",
+                        "modulo_id": m1.id,
+                        "titulo": "Guía PDF",
+                        "tipo": Leccion.Tipo.DOCUMENTO,
+                        "archivo_documento": pdf_file,
+                        "duracion_minutos": "20",
+                    },
+                )
+
+        # 4. Crear examen con los 3 tipos de pregunta
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {
+                "action": "crear_examen",
+                "modulo_id": m1.id,
+                "titulo": "Examen Emergencias",
+                "puntaje_minimo_aprobacion": "80",
+                "max_intentos": "3",
+            },
+        )
+        examen = Examen.objects.get(modulo=m1, titulo="Examen Emergencias")
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "Pregunta única",
+                "tipo": Pregunta.Tipo.OPCION_UNICA,
+                "puntos": "1",
+                "opcion_texto_1": "Correcta",
+                "opcion_texto_2": "Incorrecta",
+                "opcion_correcta": ["1"],
+            },
+        )
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "Pregunta múltiple",
+                "tipo": Pregunta.Tipo.OPCION_MULTIPLE,
+                "puntos": "1",
+                "opcion_texto_1": "Sí A",
+                "opcion_texto_2": "No",
+                "opcion_texto_3": "Sí B",
+                "opcion_correcta": ["1", "3"],
+            },
+        )
+        self.client.post(
+            reverse("panel_editar_examen", args=[examen.id]),
+            {
+                "action": "agregar_pregunta",
+                "texto": "Pregunta V/F",
+                "tipo": Pregunta.Tipo.VERDADERO_FALSO,
+                "puntos": "1",
+                "respuesta_vf": "V",
+            },
+        )
+        self.assertEqual(examen.preguntas.count(), 3)
+
+        # 5. Duplicar curso en borrador y publicar el original
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "duplicar_curso"},
+        )
+        self.assertTrue(
+            Curso.objects.filter(
+                titulo="Gestión de Emergencias (Copia)", estado=Curso.Estado.BORRADOR
+            ).exists()
+        )
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "cambiar_estado_curso", "estado": Curso.Estado.PUBLICADO},
+        )
+        asign = AsignacionCurso.objects.get(usuario=self.empleado, curso=curso)
+
+        # 6. Simular vencimiento, prorrogar desde reportes y exportar CSV
+        asign.fecha_limite = timezone.localdate() - timedelta(days=3)
+        asign.estado = AsignacionCurso.Estado.VENCIDO
+        asign.save()
+
+        nueva_fecha = (timezone.localdate() + timedelta(days=15)).isoformat()
+        self.client.post(
+            reverse("reportes_admin"),
+            {
+                "action": "actualizar_fecha_limite",
+                "asignacion_id": asign.id,
+                "fecha_limite": nueva_fecha,
+            },
+        )
+        asign.refresh_from_db()
+        self.assertEqual(asign.estado, AsignacionCurso.Estado.PENDIENTE)
+
+        resp_csv = self.client.get(reverse("reportes_admin"), {"export": "csv"})
+        self.assertEqual(resp_csv.status_code, 200)
+        csv_txt = resp_csv.content.decode("utf-8")
+        self.assertIn("emp_objetivo_e2e", csv_txt)
+        self.assertIn("Gestión de Emergencias", csv_txt)
