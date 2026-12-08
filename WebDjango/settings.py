@@ -3,6 +3,7 @@ Django settings for WebDjango project.
 """
 
 import os
+import sys
 from pathlib import Path
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -11,11 +12,21 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
 
+
+def _env_bool(nombre: str, default: bool = False) -> bool:
+    valor = os.getenv(nombre)
+    if valor is None or not valor.strip():
+        return default
+    return valor.strip().lower() in ("1", "true", "yes", "on")
+
+
+_IS_TEST_RUN = "test" in sys.argv
+
 SECRET_KEY = os.getenv("SECRET_KEY")
 if not SECRET_KEY:
     raise ImproperlyConfigured("La variable de entorno SECRET_KEY es obligatoria.")
 
-DEBUG = os.getenv("DEBUG", "False").strip().lower() in ("1", "true", "yes", "on")
+DEBUG = _env_bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -106,7 +117,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-USE_S3 = os.getenv("USE_S3", "False").strip().lower() in ("1", "true", "yes", "on")
+USE_S3 = _env_bool("USE_S3", default=False)
 
 if USE_S3:
     INSTALLED_APPS.append("storages")
@@ -114,9 +125,15 @@ if USE_S3:
     AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "us-east-1")
     AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID") or None
     AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY") or None
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
     STORAGES = {
         "default": {
             "BACKEND": "storages.backends.s3.S3Storage",
+            "OPTIONS": {
+                "file_overwrite": False,
+                "default_acl": None,
+            },
         },
         "staticfiles": {
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
@@ -138,6 +155,8 @@ else:
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 X_FRAME_OPTIONS = "SAMEORIGIN"
+# Permite incrustar PDFs locales del mismo origen en <iframe> sin perder protección clickjacking externa
+SILENCED_SYSTEM_CHECKS = ["security.W019"]
 
 # Autenticación y Microsoft Entra ID (SSO / Graph API)
 LOGIN_URL = "users:login"
@@ -161,3 +180,29 @@ AZURE_MOCK_LOGIN = os.getenv("AZURE_MOCK_LOGIN", "False").strip().lower() in (
 ONBOARDING_DEFAULT_DEADLINE_DAYS = int(
     os.getenv("ONBOARDING_DEFAULT_DEADLINE_DAYS", "30")
 )
+
+# Seguridad HTTP / Producción
+SECURE_SSL_REDIRECT = _env_bool(
+    "SECURE_SSL_REDIRECT", default=(not DEBUG and not _IS_TEST_RUN)
+)
+SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+SESSION_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = os.getenv("SECURE_REFERRER_POLICY", "same-origin").strip()
+SECURE_HSTS_SECONDS = int(
+    os.getenv("SECURE_HSTS_SECONDS", "31536000" if not DEBUG else "0")
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool(
+    "SECURE_HSTS_INCLUDE_SUBDOMAINS", default=SECURE_HSTS_SECONDS > 0
+)
+SECURE_HSTS_PRELOAD = _env_bool(
+    "SECURE_HSTS_PRELOAD", default=SECURE_HSTS_SECONDS > 0
+)
+CSRF_TRUSTED_ORIGINS = [
+    origen.strip()
+    for origen in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",")
+    if origen.strip()
+]
+if _env_bool("USE_X_FORWARDED_PROTO", default=False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

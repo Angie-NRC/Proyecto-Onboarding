@@ -12,6 +12,7 @@ from courses.services.asignaciones import inscribir_curso_optativo
 from courses.services.lecciones import preparar_contexto_leccion, usuario_puede_ver_curso
 from courses.services.progreso import (
     calcular_progreso_curso,
+    calcular_progreso_cursos_lote,
     calcular_progreso_modulo,
     marcar_leccion_completada,
     modulo_desbloqueado,
@@ -77,16 +78,15 @@ def catalogo_view(request):
         for a in AsignacionCurso.objects.filter(usuario=request.user)
     }
 
+    cursos_asignados = [c for c in cursos_lista if c.id in asignaciones_map]
+    progresos_map = calcular_progreso_cursos_lote(request.user, cursos_asignados)
+
     cursos_items = []
     for curso in cursos_lista:
         asignacion = asignaciones_map.get(curso.id)
-        progreso = (
-            calcular_progreso_curso(request.user, curso)
-            if asignacion is not None
-            else None
-        )
+        progreso = progresos_map.get(curso.id) if asignacion is not None else None
         modulos = list(curso.modulos.all())
-        total_lecciones = sum(m.lecciones.count() for m in modulos)
+        total_lecciones = sum(len(m.lecciones.all()) for m in modulos)
         cursos_items.append(
             {
                 "curso": curso,

@@ -91,51 +91,93 @@ def calcular_progreso_modulo(usuario: CustomUser, modulo: Modulo) -> dict[str, A
     }
 
 
+def calcular_progreso_cursos_lote(
+    usuario: CustomUser, cursos: list[Curso]
+) -> dict[int, dict[str, Any]]:
+    """Calcula en lote el avance de lecciones y exámenes para una lista de cursos."""
+    curso_ids = list({c.id for c in cursos if c is not None and c.id is not None})
+    if not curso_ids:
+        return {}
+
+    lecciones_por_curso: dict[int, list[int]] = {cid: [] for cid in curso_ids}
+    todas_lecciones_ids: list[int] = []
+    for cid, lid in Leccion.objects.filter(modulo__curso_id__in=curso_ids).values_list(
+        "modulo__curso_id", "id"
+    ):
+        lecciones_por_curso[cid].append(lid)
+        todas_lecciones_ids.append(lid)
+
+    completadas_ids = (
+        set(
+            ProgresoLeccion.objects.filter(
+                usuario=usuario, leccion_id__in=todas_lecciones_ids, completado=True
+            ).values_list("leccion_id", flat=True)
+        )
+        if todas_lecciones_ids
+        else set()
+    )
+
+    examenes_por_curso: dict[int, set[int]] = {cid: set() for cid in curso_ids}
+    todos_examenes_ids: set[int] = set()
+    for ex_id, ex_curso_id, ex_mod_curso_id in (
+        Examen.objects.filter(
+            Q(curso_id__in=curso_ids) | Q(modulo__curso_id__in=curso_ids),
+            preguntas__isnull=False,
+        )
+        .distinct()
+        .values_list("id", "curso_id", "modulo__curso_id")
+    ):
+        cid = ex_curso_id if ex_curso_id is not None else ex_mod_curso_id
+        if cid in examenes_por_curso:
+            examenes_por_curso[cid].add(ex_id)
+            todos_examenes_ids.add(ex_id)
+
+    aprobados_ids = (
+        set(
+            IntentoExamen.objects.filter(
+                usuario=usuario, examen_id__in=todos_examenes_ids, aprobado=True
+            ).values_list("examen_id", flat=True)
+        )
+        if todos_examenes_ids
+        else set()
+    )
+
+    resultados: dict[int, dict[str, Any]] = {}
+    for cid in curso_ids:
+        lecs = lecciones_por_curso[cid]
+        lecciones_totales = len(lecs)
+        lecciones_completadas = sum(1 for lid in lecs if lid in completadas_ids)
+        porcentaje_lecciones = (
+            round((lecciones_completadas / lecciones_totales) * 100)
+            if lecciones_totales > 0
+            else 0
+        )
+
+        exs = examenes_por_curso[cid]
+        examenes_requeridos = len(exs)
+        examenes_aprobados = sum(1 for eid in exs if eid in aprobados_ids)
+        tiene_contenido = lecciones_totales > 0 or examenes_requeridos > 0
+        curso_completado = (
+            tiene_contenido
+            and lecciones_completadas == lecciones_totales
+            and examenes_aprobados == examenes_requeridos
+        )
+
+        resultados[cid] = {
+            "lecciones_totales": lecciones_totales,
+            "lecciones_completadas": lecciones_completadas,
+            "porcentaje_lecciones": porcentaje_lecciones,
+            "examenes_requeridos": examenes_requeridos,
+            "examenes_aprobados": examenes_aprobados,
+            "curso_completado": curso_completado,
+        }
+
+    return resultados
+
+
 def calcular_progreso_curso(usuario: CustomUser, curso: Curso) -> dict[str, Any]:
     """Calcula el avance consolidado de lecciones y exámenes de todo el curso."""
-    lecciones_ids = list(
-        Leccion.objects.filter(modulo__curso=curso).values_list("id", flat=True)
-    )
-    lecciones_totales = len(lecciones_ids)
-    lecciones_completadas = (
-        ProgresoLeccion.objects.filter(
-            usuario=usuario, leccion_id__in=lecciones_ids, completado=True
-        ).count()
-        if lecciones_ids
-        else 0
-    )
-    porcentaje_lecciones = (
-        round((lecciones_completadas / lecciones_totales) * 100)
-        if lecciones_totales > 0
-        else 0
-    )
-
-    examenes_curso = list(
-        Examen.objects.filter(
-            Q(curso=curso) | Q(modulo__curso=curso),
-            preguntas__isnull=False,
-        ).distinct()
-    )
-    examenes_requeridos = len(examenes_curso)
-    examenes_aprobados = sum(
-        1 for ex in examenes_curso if usuario_aprobo_examen(usuario, ex)
-    )
-
-    tiene_contenido = lecciones_totales > 0 or examenes_requeridos > 0
-    curso_completado = (
-        tiene_contenido
-        and lecciones_completadas == lecciones_totales
-        and examenes_aprobados == examenes_requeridos
-    )
-
-    return {
-        "lecciones_totales": lecciones_totales,
-        "lecciones_completadas": lecciones_completadas,
-        "porcentaje_lecciones": porcentaje_lecciones,
-        "examenes_requeridos": examenes_requeridos,
-        "examenes_aprobados": examenes_aprobados,
-        "curso_completado": curso_completado,
-    }
+    return calcular_progreso_cursos_lote(usuario, [curso])[curso.id]
 
 
 def sincronizar_estado_asignacion(

@@ -30,7 +30,10 @@ from courses.services.builder import (
     reordenar_modulos_curso,
 )
 from courses.services.lecciones import preparar_contexto_leccion
-from courses.services.progreso import calcular_progreso_curso
+from courses.services.progreso import (
+    calcular_progreso_curso,
+    calcular_progreso_cursos_lote,
+)
 from quizzes.models import Examen, IntentoExamen, OpcionRespuesta, Pregunta
 from quizzes.services.evaluacion import obtener_estado_examen_usuario
 from users.models import (
@@ -106,9 +109,13 @@ def dashboard_view(request):
         )
     )
 
+    progresos_map = calcular_progreso_cursos_lote(
+        request.user, [a.curso for a in asignaciones]
+    )
+
     tarjetas = []
     for asign in asignaciones:
-        progreso = calcular_progreso_curso(request.user, asign.curso)
+        progreso = progresos_map[asign.curso_id]
         alerta_texto, alerta_clase = _etiqueta_alerta_asignacion(asign, hoy)
         tarjetas.append(
             {
@@ -129,23 +136,47 @@ def dashboard_view(request):
     curso_destacado = activas[0] if activas else (tarjetas[0] if tarjetas else None)
 
     examen_pendiente = None
-    for item in activas:
-        curso_obj = item["curso"]
-        examenes_curso = (
+    cursos_activos_ids = [item["curso"].id for item in activas]
+    if cursos_activos_ids:
+        examenes_por_curso: dict[int, list[Examen]] = {}
+        examenes_activos = list(
             Examen.objects.filter(
-                Q(curso=curso_obj) | Q(modulo__curso=curso_obj),
+                Q(curso_id__in=cursos_activos_ids)
+                | Q(modulo__curso_id__in=cursos_activos_ids),
                 preguntas__isnull=False,
             )
+            .select_related("curso", "modulo", "modulo__curso")
             .distinct()
             .order_by("id")
         )
-        for ex in examenes_curso:
-            estado_ex = obtener_estado_examen_usuario(request.user, ex)
-            if not estado_ex["ya_aprobado"] and estado_ex["puede_iniciar"]:
-                examen_pendiente = {"examen": ex, "curso": curso_obj, "estado": estado_ex}
+        for ex in examenes_activos:
+            cid = ex.curso_id if ex.curso_id is not None else ex.modulo.curso_id
+            examenes_por_curso.setdefault(cid, []).append(ex)
+
+        intentos_usuario_por_ex: dict[int, list[tuple[bool, object]]] = {}
+        for ex_id, aprob, f_fin in IntentoExamen.objects.filter(
+            usuario=request.user,
+            examen_id__in=[e.id for e in examenes_activos],
+            fecha_finalizacion__isnull=False,
+        ).values_list("examen_id", "aprobado", "fecha_finalizacion"):
+            intentos_usuario_por_ex.setdefault(ex_id, []).append((aprob, f_fin))
+
+        for item in activas:
+            curso_obj = item["curso"]
+            for ex in examenes_por_curso.get(curso_obj.id, []):
+                prevs = intentos_usuario_por_ex.get(ex.id, [])
+                if any(aprob for aprob, _ in prevs) or len(prevs) >= ex.max_intentos:
+                    continue
+                estado_ex = obtener_estado_examen_usuario(request.user, ex)
+                if not estado_ex["ya_aprobado"] and estado_ex["puede_iniciar"]:
+                    examen_pendiente = {
+                        "examen": ex,
+                        "curso": curso_obj,
+                        "estado": estado_ex,
+                    }
+                    break
+            if examen_pendiente:
                 break
-        if examen_pendiente:
-            break
 
     unidades_explorar = (
         Unidad.objects.annotate(
@@ -193,10 +224,13 @@ def mi_progreso_view(request):
         .select_related("curso")
         .order_by("fecha_limite", "id")
     )
+    progresos_map = calcular_progreso_cursos_lote(
+        request.user, [a.curso for a in asignaciones]
+    )
 
     asignaciones_detalle = []
     for asign in asignaciones:
-        progreso = calcular_progreso_curso(request.user, asign.curso)
+        progreso = progresos_map[asign.curso_id]
         alerta_texto, alerta_clase = _etiqueta_alerta_asignacion(asign, hoy)
         asignaciones_detalle.append(
             {
@@ -425,10 +459,15 @@ def reportes_admin_view(request):
             )
         return response
 
-    total_empleados_activos = CustomUser.objects.filter(
-        is_active=True, rol=CustomUser.Rol.EMPLEADO
-    ).count()
-    total_usuarios_activos = CustomUser.objects.filter(is_active=True).count()
+    usuarios_asignables = list(
+        CustomUser.objects.filter(is_active=True)
+        .select_related("unidad")
+        .order_by("first_name", "last_name", "username")
+    )
+    total_empleados_activos = sum(
+        1 for u in usuarios_asignables if u.rol == CustomUser.Rol.EMPLEADO
+    )
+    total_usuarios_activos = len(usuarios_asignables)
     total_asignaciones = len(asignaciones_lista)
     completadas_count = sum(
         1 for a in asignaciones_lista if a.estado == AsignacionCurso.Estado.COMPLETADO
@@ -447,8 +486,21 @@ def reportes_admin_view(request):
         intentos_qs = intentos_qs.filter(usuario__unidad_id=int(unidad_id))
     if pais_id.isdigit():
         intentos_qs = intentos_qs.filter(usuario__pais_id=int(pais_id))
-    promedio_examenes = round(
-        intentos_qs.aggregate(prom=Avg("puntaje_obtenido"))["prom"] or 0
+
+    puntajes_totales: list[int] = []
+    puntajes_por_curso: dict[int, list[int]] = {}
+    for punt, ex_curso_id, ex_mod_curso_id in intentos_qs.values_list(
+        "puntaje_obtenido", "examen__curso_id", "examen__modulo__curso_id"
+    ):
+        puntajes_totales.append(punt)
+        cid = ex_curso_id if ex_curso_id is not None else ex_mod_curso_id
+        if cid is not None:
+            puntajes_por_curso.setdefault(cid, []).append(punt)
+
+    promedio_examenes = (
+        round(sum(puntajes_totales) / len(puntajes_totales))
+        if puntajes_totales
+        else 0
     )
 
     minutos_totales = (
@@ -460,7 +512,9 @@ def reportes_admin_view(request):
     horas_totales = round(minutos_totales / 60, 1)
 
     resumen_unidades_map = {}
+    asigns_por_curso: dict[int, list[AsignacionCurso]] = {}
     for asign in asignaciones_lista:
+        asigns_por_curso.setdefault(asign.curso_id, []).append(asign)
         nombre_u = asign.usuario.unidad.nombre if asign.usuario.unidad else "Sin unidad"
         bucket = resumen_unidades_map.setdefault(
             nombre_u,
@@ -483,18 +537,15 @@ def reportes_admin_view(request):
 
     rendimiento_cursos = []
     for curso in Curso.objects.exclude(estado=Curso.Estado.ARCHIVADO).order_by("titulo"):
-        asigns_curso = [a for a in asignaciones_lista if a.curso_id == curso.id]
+        asigns_curso = asigns_por_curso.get(curso.id, [])
         comp_c = sum(
             1 for a in asigns_curso if a.estado == AsignacionCurso.Estado.COMPLETADO
         )
         venc_c = sum(
             1 for a in asigns_curso if a.estado == AsignacionCurso.Estado.VENCIDO
         )
-        prom_c = (
-            intentos_qs.filter(
-                Q(examen__curso=curso) | Q(examen__modulo__curso=curso)
-            ).aggregate(prom=Avg("puntaje_obtenido"))["prom"]
-        )
+        puntajes_c = puntajes_por_curso.get(curso.id, [])
+        prom_c = (sum(puntajes_c) / len(puntajes_c)) if puntajes_c else None
         rendimiento_cursos.append(
             {
                 "curso": curso,
@@ -523,11 +574,7 @@ def reportes_admin_view(request):
             "unidades": list(Unidad.objects.order_by("nombre")),
             "paises": list(Pais.objects.order_by("nombre")),
             "estados": AsignacionCurso.Estado.choices,
-            "usuarios_asignables": list(
-                CustomUser.objects.filter(is_active=True)
-                .select_related("unidad")
-                .order_by("first_name", "last_name", "username")
-            ),
+            "usuarios_asignables": usuarios_asignables,
             "cursos_publicados": list(
                 Curso.objects.filter(estado=Curso.Estado.PUBLICADO).order_by("titulo")
             ),

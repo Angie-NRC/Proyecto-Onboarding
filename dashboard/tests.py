@@ -1,9 +1,13 @@
 from datetime import timedelta
 import json
+import secrets
 import tempfile
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
@@ -1324,3 +1328,175 @@ class ViajeCompletoAdministradorE2ETests(TestCase):
         csv_txt = resp_csv.content.decode("utf-8")
         self.assertIn("emp_objetivo_e2e", csv_txt)
         self.assertIn("Gestión de Emergencias", csv_txt)
+
+
+class SeguridadYOptimizacionSQLTests(TestCase):
+    def setUp(self):
+        self.unidad = Unidad.objects.create(nombre="Operaciones")
+        self.pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_sec",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+            unidad=self.unidad,
+            pais=self.pais,
+        )
+        self.instructor = CustomUser.objects.create_user(
+            username="inst_sec",
+            password="Password123!",
+            rol=CustomUser.Rol.INSTRUCTOR,
+        )
+        self.admin = CustomUser.objects.create_user(
+            username="admin_sec",
+            password="Password123!",
+            rol=CustomUser.Rol.ADMIN,
+            is_staff=True,
+        )
+
+    def _crear_lote_cursos(self, inicio: int, cantidad: int) -> None:
+        for i in range(inicio, inicio + cantidad):
+            curso = Curso.objects.create(
+                titulo=f"Curso Lote {i}",
+                descripcion="Contenido de prueba",
+                es_obligatorio=False,
+                estado=Curso.Estado.PUBLICADO,
+            )
+            mod = Modulo.objects.create(curso=curso, titulo=f"Módulo {i}", orden=1)
+            lec = Leccion.objects.create(
+                modulo=mod,
+                titulo=f"Lección {i}",
+                tipo=Leccion.Tipo.LECTURA,
+                contenido_texto="Texto",
+                duracion_minutos=10,
+                orden=1,
+            )
+            ProgresoLeccion.objects.create(
+                usuario=self.empleado, leccion=lec, completado=True
+            )
+            ex = Examen.objects.create(modulo=mod, titulo=f"Examen {i}")
+            Pregunta.objects.create(examen=ex, texto=f"P {i}", orden=1)
+            IntentoExamen.objects.create(
+                usuario=self.empleado,
+                examen=ex,
+                numero_intento=1,
+                puntaje_obtenido=90,
+                aprobado=True,
+                fecha_finalizacion=timezone.now(),
+            )
+            AsignacionCurso.objects.create(
+                usuario=self.empleado,
+                curso=curso,
+                estado=AsignacionCurso.Estado.EN_PROCESO,
+            )
+
+    def _contar_queries_vistas(self) -> dict[str, int]:
+        self.client.force_login(self.empleado)
+        conteos = {}
+        for nombre, url in (
+            ("catalogo", reverse("catalogo")),
+            ("dashboard", reverse("dashboard")),
+            ("mi_progreso", reverse("mi_progreso")),
+        ):
+            with CaptureQueriesContext(connection) as ctx:
+                resp = self.client.get(url)
+                self.assertEqual(resp.status_code, 200)
+            conteos[nombre] = len(ctx)
+
+        self.client.force_login(self.admin)
+        with CaptureQueriesContext(connection) as ctx_rep:
+            resp_rep = self.client.get(reverse("reportes_admin"))
+            self.assertEqual(resp_rep.status_code, 200)
+        conteos["reportes_admin"] = len(ctx_rep)
+        return conteos
+
+    def test_vistas_principales_sin_consultas_n_mas_uno(self):
+        self._crear_lote_cursos(1, 2)
+        base = self._contar_queries_vistas()
+
+        self._crear_lote_cursos(3, 8)
+        escalado = self._contar_queries_vistas()
+
+        for vista, q_base in base.items():
+            with self.subTest(vista=vista):
+                self.assertLessEqual(escalado[vista] - q_base, 1)
+
+    def test_auditoria_acceso_anonimo_y_roles_en_todas_las_rutas(self):
+        curso = Curso.objects.create(titulo="Auditoría", estado=Curso.Estado.PUBLICADO)
+        mod = Modulo.objects.create(curso=curso, titulo="M1", orden=1)
+        lec = Leccion.objects.create(
+            modulo=mod,
+            titulo="L1",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Texto",
+            orden=1,
+        )
+        ex = Examen.objects.create(modulo=mod, titulo="Ex Audit")
+        Pregunta.objects.create(examen=ex, texto="P1", orden=1)
+
+        rutas_privadas = [
+            reverse("dashboard"),
+            reverse("mi_progreso"),
+            reverse("catalogo"),
+            reverse("courses:curso_detalle", args=[curso.id]),
+            reverse("courses:leccion_detalle", args=[lec.id]),
+            reverse("courses:constancia_curso", args=[curso.id]),
+            reverse("quizzes:presentar_examen", args=[ex.id]),
+            reverse("reportes_admin"),
+            reverse("subir_recurso"),
+            reverse("panel_curso_detalle", args=[curso.id]),
+            reverse("panel_editar_leccion", args=[lec.id]),
+            reverse("panel_editar_examen", args=[ex.id]),
+            reverse("gestion_usuarios"),
+        ]
+        for url in rutas_privadas:
+            resp = self.client.get(url)
+            self.assertEqual(resp.status_code, 302)
+            self.assertIn(reverse("users:login"), resp["Location"])
+
+        rutas_admin_o_instructor = [
+            reverse("reportes_admin"),
+            reverse("subir_recurso"),
+            reverse("panel_curso_detalle", args=[curso.id]),
+            reverse("panel_editar_leccion", args=[lec.id]),
+            reverse("panel_editar_examen", args=[ex.id]),
+        ]
+        self.client.force_login(self.empleado)
+        for url in rutas_admin_o_instructor + [reverse("gestion_usuarios")]:
+            self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                reverse("panel_reordenar_estructura", args=[curso.id]),
+                data=json.dumps({"tipo": "modulos", "ids": [mod.id]}),
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+
+        self.client.force_login(self.instructor)
+        for url in rutas_admin_o_instructor:
+            self.assertEqual(self.client.get(url).status_code, 200)
+        self.assertEqual(self.client.get(reverse("gestion_usuarios")).status_code, 403)
+
+    def test_check_deploy_produccion_y_configuracion_s3(self):
+        clave_prod = secrets.token_urlsafe(52)
+        with override_settings(
+            DEBUG=False,
+            SECRET_KEY=clave_prod,
+            ALLOWED_HOSTS=["onboarding.nrc.org"],
+            SECURE_SSL_REDIRECT=True,
+            SESSION_COOKIE_SECURE=True,
+            CSRF_COOKIE_SECURE=True,
+            SECURE_HSTS_SECONDS=31536000,
+            SECURE_HSTS_INCLUDE_SUBDOMAINS=True,
+            SECURE_HSTS_PRELOAD=True,
+            STORAGES={
+                "default": {
+                    "BACKEND": "storages.backends.s3.S3Storage",
+                    "OPTIONS": {"file_overwrite": False, "default_acl": None},
+                },
+                "staticfiles": {
+                    "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+                },
+            },
+        ):
+            call_command("check", deploy=True, fail_level="WARNING")
