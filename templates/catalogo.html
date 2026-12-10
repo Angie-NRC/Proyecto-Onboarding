@@ -5,90 +5,97 @@
 
 {% block content %}
 <div class="max-w-7xl mx-auto w-full flex flex-col gap-10 pb-16">
-  <!-- Encabezado de Exploración -->
-  <section class="flex flex-col gap-5">
-    <div class="flex flex-col gap-1.5">
-      <div class="flex items-center gap-2 text-on-surface-variant text-xs font-bold uppercase tracking-wider">
-        <span class="w-2 h-2 rounded-full bg-primary-container animate-pulse"></span>
+
+  <!-- Encabezado de exploración y búsqueda -->
+  <section class="flex flex-col gap-6">
+    <div class="flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-on-surface-variant text-xs font-semibold uppercase tracking-wider">
+        <span class="inline-block w-2 h-2 rounded-full bg-primary-container"></span>
         <span>Catálogo Formativo NRC</span>
       </div>
-      <h1 class="font-headline font-bold text-3xl md:text-4xl text-on-surface tracking-tight">
-        Explorar Cursos y Capacitaciones
-      </h1>
-      <p class="text-sm md:text-base text-secondary max-w-3xl leading-relaxed">
+      <h1 class="font-headline font-bold text-3xl md:text-4xl text-on-surface tracking-tight">Explorar Cursos y Capacitaciones</h1>
+      <p class="text-base text-secondary max-w-3xl leading-relaxed">
         Encuentra tus rutas de inducción obligatorias y cursos optativos para fortalecer tus habilidades en la organización.
       </p>
     </div>
 
-    <!-- Barra de Búsqueda y Filtros -->
-    <div class="bg-white p-6 rounded-2xl shadow-sm border border-surface-variant flex flex-col gap-4">
-      <form method="GET" action="{% url 'catalogo' %}" class="flex flex-col md:flex-row gap-3">
-        <div class="relative flex-1">
-          <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-secondary text-[22px]">search</span>
-          <input
-            type="text"
-            name="q"
-            value="{{ filtro_q }}"
-            placeholder="Buscar por título o descripción..."
-            class="w-full pl-12 pr-4 py-3 bg-surface-container-low rounded-xl text-xs md:text-sm font-medium text-on-surface focus:bg-white focus:ring-2 focus:ring-primary-container outline-none border border-surface-variant transition-all"
-          />
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-surface-variant">
+      <form method="GET" action="{% url 'catalogo' %}" class="flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch">
+          <div class="relative flex-1">
+            <span class="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[22px]">search</span>
+            <input
+              type="text"
+              name="q"
+              value="{{ filtro_q }}"
+              placeholder="Buscar por título o descripción..."
+              class="w-full pl-12 pr-4 py-3 bg-surface-container-low rounded-xl text-sm text-on-surface placeholder-secondary border border-surface-variant focus:bg-white focus:ring-2 focus:ring-primary-container outline-none transition-all"
+            />
+          </div>
+          <button type="submit" class="px-8 py-3 bg-primary-container text-white font-bold text-sm rounded-xl flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm cursor-pointer">
+            <span class="material-symbols-outlined text-[20px]">manage_search</span>
+            <span>Buscar Cursos</span>
+          </button>
         </div>
 
-        <select name="tipo" class="bg-surface-container-low border border-surface-variant rounded-xl px-4 py-3 text-xs md:text-sm font-medium text-on-surface">
-          <option value="todos" {% if filtro_tipo == 'todos' %}selected{% endif %}>Todos los cursos</option>
-          <option value="obligatorios" {% if filtro_tipo == 'obligatorios' %}selected{% endif %}>Solo obligatorios</option>
-          <option value="optativos" {% if filtro_tipo == 'optativos' %}selected{% endif %}>Solo optativos</option>
-        </select>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="flex flex-col gap-1">
+            <label for="filtro-tipo" class="text-xs font-medium text-secondary">Nivel / Requerimiento</label>
+            <div class="relative">
+              <select id="filtro-tipo" name="tipo" class="w-full bg-surface-container-low text-on-surface py-2.5 px-3 pr-9 rounded-xl text-sm appearance-none cursor-pointer border border-surface-variant focus:bg-white">
+                <option value="todos" {% if filtro_tipo == 'todos' %}selected{% endif %}>Todos los cursos</option>
+                <option value="obligatorios" {% if filtro_tipo == 'obligatorios' %}selected{% endif %}>Solo obligatorios</option>
+                <option value="optativos" {% if filtro_tipo == 'optativos' %}selected{% endif %}>Solo optativos</option>
+              </select>
+              <span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary pointer-events-none text-[18px]">expand_more</span>
+            </div>
+          </div>
 
-        <select name="unidad" class="bg-surface-container-low border border-surface-variant rounded-xl px-4 py-3 text-xs md:text-sm font-medium text-on-surface">
-          <option value="">Todas las unidades</option>
-          {% for u in unidades %}
-            <option value="{{ u.id }}" {% if filtro_unidad == u.id %}selected{% endif %}>{{ u.nombre }}</option>
-          {% endfor %}
-        </select>
-
-        <button type="submit" class="px-6 py-3 bg-primary-container text-white font-bold text-xs rounded-xl flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm cursor-pointer">
-          <span class="material-symbols-outlined text-[20px]">manage_search</span>
-          <span>Filtrar</span>
-        </button>
+          <div class="flex flex-col gap-1">
+            <label for="filtro-unidad" class="text-xs font-medium text-secondary">Área / Unidad</label>
+            <div class="relative">
+              <select id="filtro-unidad" name="unidad" class="w-full bg-surface-container-low text-on-surface py-2.5 px-3 pr-9 rounded-xl text-sm appearance-none cursor-pointer border border-surface-variant focus:bg-white">
+                <option value="">Todas las unidades</option>
+                {% for u in unidades %}
+                  <option value="{{ u.id }}" {% if filtro_unidad == u.id %}selected{% endif %}>{{ u.nombre }}</option>
+                {% endfor %}
+              </select>
+              <span class="material-symbols-outlined absolute right-2.5 top-1/2 -translate-y-1/2 text-secondary pointer-events-none text-[18px]">expand_more</span>
+            </div>
+          </div>
+        </div>
       </form>
     </div>
   </section>
 
-  <!-- Curso Destacado (Hero Course Banner) -->
+  <!-- Curso destacado -->
   {% if curso_hero %}
-  <section class="relative overflow-hidden rounded-2xl bg-white border border-surface-variant shadow-sm">
-    <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[280px]">
-      <div class="lg:col-span-7 p-6 lg:p-8 flex flex-col justify-between z-10">
+  <section class="relative overflow-hidden rounded-2xl bg-white border border-surface-variant shadow-md">
+    <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[300px]">
+      <div class="lg:col-span-7 p-6 lg:p-10 flex flex-col justify-between z-10">
         <div class="flex flex-col gap-3">
           <div class="flex flex-wrap items-center gap-2">
             {% if curso_hero.curso.es_obligatorio %}
-              <span class="px-2.5 py-1 bg-error-container text-red-700 text-[11px] font-bold rounded uppercase tracking-wide flex items-center gap-1">
+              <span class="px-2.5 py-1 bg-error-container text-on-error-container text-xs font-semibold rounded uppercase tracking-wide flex items-center gap-1">
                 <span class="material-symbols-outlined text-[14px]">emergency</span>
                 Inducción Obligatoria
               </span>
             {% else %}
-              <span class="px-2.5 py-1 bg-primary-fixed text-primary text-[11px] font-bold rounded uppercase tracking-wide">
-                Curso Optativo
-              </span>
+              <span class="px-2.5 py-1 bg-primary-fixed text-primary text-xs font-semibold rounded uppercase tracking-wide">Curso Optativo</span>
             {% endif %}
             {% if curso_hero.curso.estado == 'BORRADOR' %}
-              <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[11px] font-bold rounded">Borrador</span>
+              <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded">Borrador</span>
             {% endif %}
           </div>
 
-          <h2 class="font-headline font-bold text-2xl lg:text-3xl text-on-surface leading-tight">
-            {{ curso_hero.curso.titulo }}
-          </h2>
+          <h2 class="font-headline font-bold text-2xl lg:text-3xl text-on-surface leading-tight">{{ curso_hero.curso.titulo }}</h2>
 
-          <p class="text-xs md:text-sm text-secondary line-clamp-3 max-w-xl leading-relaxed">
-            {{ curso_hero.curso.descripcion }}
-          </p>
+          <p class="text-sm md:text-base text-secondary line-clamp-3 max-w-xl leading-relaxed">{{ curso_hero.curso.descripcion }}</p>
 
-          <div class="flex flex-wrap items-center gap-4 pt-1 text-xs text-on-surface-variant">
+          <div class="flex flex-wrap items-center gap-5 pt-1 text-sm text-on-surface-variant">
             <div class="flex items-center gap-1">
               <span class="material-symbols-outlined text-[18px] text-primary">schedule</span>
-              <span class="font-bold text-on-surface">{{ curso_hero.curso.tiempo_estimado_minutos }} min</span>
+              <span class="font-semibold text-on-surface">{{ curso_hero.curso.tiempo_estimado_minutos }} min</span>
             </div>
             <div class="flex items-center gap-1">
               <span class="material-symbols-outlined text-[18px] text-primary">auto_stories</span>
@@ -97,15 +104,15 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 pt-6">
-          <a href="{% url 'courses:curso_detalle' curso_hero.curso.id %}" class="px-6 py-2.5 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm">
-            <span class="material-symbols-outlined text-[18px]">play_circle</span>
+        <div class="flex flex-wrap items-center gap-3 pt-8">
+          <a href="{% url 'courses:curso_detalle' curso_hero.curso.id %}" class="px-8 py-3 bg-primary-container text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-primary transition-colors shadow-sm">
+            <span class="material-symbols-outlined text-[20px]">play_circle</span>
             <span>Ver Contenido del Curso</span>
           </a>
         </div>
       </div>
 
-      <div class="lg:col-span-5 relative min-h-[200px] lg:min-h-full bg-surface-container">
+      <div class="lg:col-span-5 relative min-h-[220px] lg:min-h-full bg-surface-container">
         {% if curso_hero.curso.portada %}
           <div class="absolute inset-0 bg-cover bg-center" style="background-image: url('{{ curso_hero.curso.portada.url }}');"></div>
         {% else %}
@@ -117,73 +124,93 @@
   </section>
   {% endif %}
 
-  <!-- Cuadrícula de Cursos -->
-  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-    {% for item in cursos_items %}
-    <article class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-xs hover:shadow-md transition-shadow flex flex-col justify-between group">
-      <div>
-        <div class="relative h-44 w-full bg-surface-container overflow-hidden">
-          {% if item.curso.portada %}
-            <img src="{{ item.curso.portada.url }}" alt="{{ item.curso.titulo }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
-          {% else %}
-            <div class="w-full h-full bg-gradient-to-br from-primary/80 to-primary-container flex items-center justify-center text-white">
-              <span class="material-symbols-outlined text-[48px]">school</span>
+  <!-- Resultados y cuadrícula de cursos -->
+  <div class="flex flex-col gap-6">
+    <div class="flex items-center gap-2 bg-white px-6 py-3 rounded-xl shadow-sm border border-surface-variant">
+      <span class="font-headline font-bold text-2xl text-on-surface">{{ cursos_items|length }}</span>
+      <span class="text-base text-secondary">curso{{ cursos_items|length|pluralize }} disponible{{ cursos_items|length|pluralize }} para tu perfil</span>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {% for item in cursos_items %}
+      <article class="bg-white rounded-2xl border border-surface-variant overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between group">
+        <div>
+          <div class="relative h-44 w-full bg-surface-container overflow-hidden">
+            {% if item.curso.portada %}
+              <img src="{{ item.curso.portada.url }}" alt="{{ item.curso.titulo }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+            {% else %}
+              <div class="w-full h-full bg-gradient-to-br from-primary/80 to-primary-container flex items-center justify-center text-white">
+                <span class="material-symbols-outlined text-[48px]">school</span>
+              </div>
+            {% endif %}
+            <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+              {% if item.curso.es_obligatorio %}
+                <span class="bg-primary-fixed text-on-primary-fixed text-xs font-bold px-2.5 py-1 rounded shadow-sm">Obligatorio</span>
+              {% else %}
+                <span class="bg-white/90 backdrop-blur-sm text-on-surface text-xs font-semibold px-2.5 py-1 rounded shadow-sm">Optativo</span>
+              {% endif %}
+              {% if item.curso.estado == 'BORRADOR' %}
+                <span class="bg-amber-100 text-amber-800 text-xs font-bold px-2.5 py-1 rounded shadow-sm">Borrador</span>
+              {% endif %}
             </div>
-          {% endif %}
-          <div class="absolute top-3 left-3 flex gap-1.5">
-            <span class="bg-white/95 text-on-surface text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">
-              {% if item.curso.es_obligatorio %}Obligatorio{% else %}Optativo{% endif %}
-            </span>
-            {% if item.curso.estado == 'BORRADOR' %}
-              <span class="bg-amber-100 text-amber-800 text-[11px] font-bold px-2.5 py-0.5 rounded-md shadow-xs">Borrador</span>
+            {% if item.asignacion %}
+              <div class="absolute top-3 right-3">
+                <span class="bg-tertiary-fixed text-on-tertiary-fixed text-xs font-medium px-2 py-0.5 rounded">{{ item.asignacion.get_estado_display }}</span>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="p-6 flex flex-col gap-2">
+            <div class="text-xs text-secondary font-medium">
+              {{ item.total_modulos }} módulo(s) · {{ item.total_lecciones }} lección(es)
+              {% if item.curso.tiempo_estimado_minutos %} · {{ item.curso.tiempo_estimado_minutos }} min{% endif %}
+            </div>
+            <h3 class="font-headline font-bold text-lg leading-6 text-on-surface line-clamp-2">{{ item.curso.titulo }}</h3>
+            <p class="text-sm text-secondary line-clamp-2">{{ item.curso.descripcion }}</p>
+
+            {% if item.asignacion %}
+              <div class="mt-3 flex flex-col gap-1">
+                <div class="flex justify-between text-xs">
+                  <span class="text-secondary">Avance</span>
+                  <span class="text-primary font-semibold">{{ item.progreso.porcentaje_lecciones }}%</span>
+                </div>
+                <div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
+                  <div class="h-full bg-primary-container rounded-full" style="width: {{ item.progreso.porcentaje_lecciones }}%;"></div>
+                </div>
+              </div>
             {% endif %}
           </div>
         </div>
 
-        <div class="p-5 flex flex-col gap-2">
-          <h3 class="font-headline font-bold text-base text-on-surface line-clamp-2">
-            {{ item.curso.titulo }}
-          </h3>
-          <p class="text-xs text-secondary line-clamp-2">
-            {{ item.curso.descripcion }}
-          </p>
-          <p class="text-[11px] text-on-surface-variant mt-1">
-            {{ item.total_modulos }} módulo(s) · {{ item.total_lecciones }} lección(es)
-          </p>
+        <div class="p-6 pt-0">
+          {% if item.asignacion %}
+            <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="w-full py-2.5 bg-primary-container text-white text-sm font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-primary transition-colors">
+              <span class="material-symbols-outlined text-[18px]">play_circle</span>
+              <span>Continuar Curso</span>
+            </a>
+          {% elif not item.curso.es_obligatorio and item.curso.estado == 'PUBLICADO' %}
+            <form method="post" action="{% url 'courses:inscribir_curso' item.curso.id %}">
+              {% csrf_token %}
+              <button type="submit" class="w-full py-2.5 bg-surface-container-low hover:bg-surface-container-high text-on-surface text-sm font-bold rounded-xl flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]">add_circle_outline</span>
+                <span>Inscribirme</span>
+              </button>
+            </form>
+          {% else %}
+            <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="w-full py-2.5 border border-surface-variant text-on-surface text-sm font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-surface-container transition-colors">
+              <span class="material-symbols-outlined text-[18px]">visibility</span>
+              <span>Ver Detalle</span>
+            </a>
+          {% endif %}
         </div>
-      </div>
-
-      <div class="p-5 pt-0 flex flex-col gap-2">
-        {% if item.asignacion %}
-          <div class="flex justify-between text-[11px] text-on-surface-variant">
-            <span>Estado: <strong>{{ item.asignacion.get_estado_display }}</strong></span>
-            <span>{{ item.progreso.porcentaje_lecciones }}%</span>
-          </div>
-          <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="w-full py-2 bg-primary-container text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary transition-colors">
-            <span>Continuar Curso</span>
-            <span class="material-symbols-outlined text-[16px]">play_circle</span>
-          </a>
-        {% elif not item.curso.es_obligatorio and item.curso.estado == 'PUBLICADO' %}
-          <form method="post" action="{% url 'courses:inscribir_curso' item.curso.id %}">
-            {% csrf_token %}
-            <button type="submit" class="w-full py-2 bg-primary text-white text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-primary-container transition-colors">
-              <span>Inscribirme</span>
-              <span class="material-symbols-outlined text-[16px]">add_circle_outline</span>
-            </button>
-          </form>
-        {% else %}
-          <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="w-full py-2 border border-surface-variant text-on-surface text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors">
-            <span>Ver Detalle</span>
-            <span class="material-symbols-outlined text-[16px]">visibility</span>
-          </a>
-        {% endif %}
-      </div>
-    </article>
-    {% empty %}
-      <div class="col-span-full bg-white rounded-2xl border border-surface-variant p-10 text-center">
-        <p class="text-sm text-on-surface-variant">No se encontraron cursos con los filtros aplicados.</p>
-      </div>
-    {% endfor %}
+      </article>
+      {% empty %}
+        <div class="col-span-full bg-white rounded-2xl border border-surface-variant p-10 text-center">
+          <span class="material-symbols-outlined text-[40px] text-secondary">search_off</span>
+          <p class="text-sm text-on-surface-variant mt-2">No se encontraron cursos con los filtros aplicados.</p>
+        </div>
+      {% endfor %}
+    </div>
   </div>
 </div>
 {% endblock %}

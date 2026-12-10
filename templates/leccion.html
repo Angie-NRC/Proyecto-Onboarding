@@ -18,7 +18,7 @@
     <!-- Columna Izquierda: Contenido Polimórfico -->
     <div class="lg:col-span-8 flex flex-col gap-6">
       {% if leccion.tipo == 'VIDEO' %}
-        <div class="bg-white rounded-xl overflow-hidden shadow-sm border border-surface-variant">
+        <div class="bg-white rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border border-surface-variant">
           <div class="relative aspect-video w-full bg-black">
             {% if contexto_leccion.modo == 'embed' and contexto_leccion.embed_url %}
               <iframe
@@ -41,13 +41,13 @@
           </div>
         </div>
       {% elif leccion.tipo == 'LECTURA' %}
-        <article class="bg-white rounded-xl p-6 md:p-8 shadow-xs border border-surface-variant">
+        <article class="bg-white rounded-xl p-6 md:p-8 shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border border-surface-variant">
           <div class="prose prose-sm md:prose-base max-w-none text-on-surface space-y-4 leading-relaxed">
             {{ contexto_leccion.html_lectura|safe }}
           </div>
         </article>
       {% elif leccion.tipo == 'DOCUMENTO' %}
-        <div class="bg-white rounded-xl overflow-hidden shadow-xs border border-surface-variant">
+        <div class="bg-white rounded-xl overflow-hidden shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border border-surface-variant">
           {% if contexto_leccion.es_pdf and contexto_leccion.archivo_url %}
             <iframe
               src="{{ contexto_leccion.archivo_url }}"
@@ -82,12 +82,13 @@
       {% endif %}
 
       <!-- Metadatos y Acciones de Progreso -->
-      <div class="bg-white rounded-xl p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
+      <div class="bg-white rounded-xl p-6 border border-surface-variant shadow-[0px_4px_20px_rgba(0,0,0,0.05)] flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
           <span class="bg-surface-container px-2.5 py-0.5 rounded text-xs font-medium text-on-surface-variant border border-surface-variant flex items-center gap-1">
             <span class="material-symbols-outlined text-[14px]">schedule</span> {{ leccion.duracion_minutos }} min
           </span>
-          <span class="bg-surface-container px-2.5 py-0.5 rounded text-xs font-medium text-on-surface-variant border border-surface-variant">
+          <span class="bg-surface-container px-2.5 py-0.5 rounded text-xs font-medium text-on-surface-variant border border-surface-variant flex items-center gap-1">
+            <span class="material-symbols-outlined text-[14px]">{% if leccion.tipo == 'VIDEO' %}videocam{% elif leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}</span>
             {{ leccion.get_tipo_display }}
           </span>
           {% if ya_completada %}
@@ -112,6 +113,12 @@
             <a href="{% url 'courses:curso_detalle' curso.id %}" class="px-4 py-2 bg-white border border-gray-300 text-on-surface rounded-lg text-xs font-semibold hover:bg-gray-50">
               Temario del Curso
             </a>
+            {% if siguiente_leccion %}
+              <a href="{% url 'courses:leccion_detalle' siguiente_leccion.id %}" class="px-4 py-2 bg-white border border-gray-300 text-on-surface rounded-lg text-xs font-semibold hover:bg-gray-50 flex items-center gap-1">
+                <span>Siguiente</span>
+                <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+              </a>
+            {% endif %}
           </div>
 
           <form method="POST" action="{% url 'courses:completar_leccion' leccion.id %}">
@@ -127,8 +134,8 @@
 
     <!-- Columna Derecha: Checklist del Módulo y Evaluaciones -->
     <div class="lg:col-span-4 flex flex-col gap-6">
-      <div class="bg-white p-6 rounded-xl shadow-xs border border-surface-variant">
-        <h2 class="font-headline font-bold text-lg text-on-surface mb-3">Contenido del Módulo</h2>
+      <div class="bg-white p-6 rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border border-surface-variant">
+        <h2 class="font-headline font-bold text-lg text-on-surface mb-3">Contenido del módulo</h2>
 
         <div class="mb-5">
           <div class="flex justify-between items-center mb-1.5">
@@ -159,7 +166,7 @@
       </div>
 
       {% for ex_item in examenes_modulo %}
-        <div class="bg-white p-6 rounded-xl shadow-xs border-2 border-primary-container flex flex-col items-center text-center gap-3">
+        <div class="bg-white p-6 rounded-xl shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border-2 border-primary-container flex flex-col items-center text-center gap-3">
           <div class="w-12 h-12 rounded-full bg-orange-50 text-primary-container flex items-center justify-center">
             <span class="material-symbols-outlined text-[24px]">assignment</span>
           </div>
