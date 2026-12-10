@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Acceso denegado - NRC Training Portal{% endblock %}
+{% block header_title %}Acceso denegado{% endblock %}
+
+{% block content %}
+<section class="max-w-2xl mx-auto mt-16 text-center">
+  <p class="text-sm font-bold tracking-widest text-primary uppercase">Error 403</p>
+  <h1 class="mt-2 text-3xl font-bold text-on-surface">No tienes acceso a esta página</h1>
+  <p class="mt-4 text-on-surface-variant">
+    {% if exception %}{{ exception }}{% else %}Tu rol no permite abrir esta sección.{% endif %}
+  </p>
+  <a href="{% url 'dashboard' %}" class="inline-block mt-8 px-6 py-3 rounded-lg bg-primary text-on-primary font-semibold">
+    Volver al inicio
+  </a>
+</section>
+{% endblock %}

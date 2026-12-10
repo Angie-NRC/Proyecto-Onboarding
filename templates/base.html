@@ -104,10 +104,12 @@
           <span>Usuarios</span>
         </a>
         {% endif %}
+        {% if request.user.is_superuser %}
         <a href="/admin/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant text-on-surface-variant">
           <span class="material-symbols-outlined text-[22px]">admin_panel_settings</span>
           <span>Django Admin</span>
         </a>
+        {% endif %}
       </div>
       {% endif %}
     </nav>
@@ -174,10 +176,12 @@
         </a>
         {% endif %}
 
+        {% if request.user.is_superuser %}
         <a href="/admin/" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant text-on-surface-variant">
           <span class="material-symbols-outlined text-[22px]">admin_panel_settings</span>
           <span>Django Admin</span>
         </a>
+        {% endif %}
       </div>
       {% endif %}
     </nav>

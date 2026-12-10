@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
@@ -36,7 +36,7 @@ def presentar_examen_view(request, examen_id: int):
     curso = obtener_curso_de_examen(examen)
 
     if not usuario_puede_ver_curso(request.user, curso):
-        return HttpResponseForbidden("No tienes permisos para acceder a este examen.")
+        raise PermissionDenied("No tienes permisos para acceder a este examen.")
 
     if request.method == "POST":
         intento = (
@@ -144,7 +144,7 @@ def resultado_intento_view(request, intento_id: int):
         or request.user.rol in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
     )
     if not (es_dueno or es_admin_o_inst):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para consultar los resultados de otro colaborador."
         )
 

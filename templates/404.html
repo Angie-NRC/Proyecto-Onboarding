@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Página no encontrada - NRC Training Portal{% endblock %}
+{% block header_title %}Página no encontrada{% endblock %}
+
+{% block content %}
+<section class="max-w-2xl mx-auto mt-16 text-center">
+  <p class="text-sm font-bold tracking-widest text-primary uppercase">Error 404</p>
+  <h1 class="mt-2 text-3xl font-bold text-on-surface">No encontramos esta página</h1>
+  <p class="mt-4 text-on-surface-variant">
+    La dirección puede estar mal escrita o el contenido ya no existe.
+  </p>
+  <a href="{% url 'dashboard' %}" class="inline-block mt-8 px-6 py-3 rounded-lg bg-primary text-on-primary font-semibold">
+    Volver al inicio
+  </a>
+</section>
+{% endblock %}

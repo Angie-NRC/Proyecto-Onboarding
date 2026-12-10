@@ -8,7 +8,8 @@ from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Avg, Count, Q, Sum
-from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -309,7 +310,7 @@ def _parse_fecha_iso(valor: str | None) -> tuple[date | None, bool]:
 def reportes_admin_view(request):
     """Panel de métricas de cumplimiento, filtros, gestión de asignaciones y CSV."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para acceder a los reportes administrativos."
         )
 
@@ -650,7 +651,7 @@ def _guardar_datos_curso(curso: Curso, request, es_creacion: bool = False) -> No
 def subir_recurso_view(request):
     """Gestión administrativa de cursos: listado, creación y publicación rápida."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para acceder a la gestión de cursos."
         )
 
@@ -786,7 +787,7 @@ def _aplicar_campos_leccion_post(leccion: Leccion, request) -> list[str]:
 def panel_curso_detalle_view(request, curso_id: int):
     """Editor administrativo de la estructura de un curso, módulos y lecciones."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para editar la estructura de cursos."
         )
 
@@ -1032,7 +1033,7 @@ def panel_curso_detalle_view(request, curso_id: int):
 def panel_editar_leccion_view(request, leccion_id: int):
     """Editor administrativo para modificar o convertir el tipo de una lección."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para editar lecciones."
         )
 
@@ -1079,7 +1080,7 @@ def panel_editar_leccion_view(request, leccion_id: int):
 def panel_reordenar_estructura_view(request, curso_id: int):
     """Endpoint JSON para persistir el orden de módulos o lecciones arrastrando en UI."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para reordenar cursos."
         )
 
@@ -1221,7 +1222,7 @@ def _extraer_borrador_pregunta(
 def panel_editar_examen_view(request, examen_id: int):
     """Editor administrativo de exámenes, preguntas y opciones de respuesta."""
     if not _es_admin_o_instructor(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "No tienes permisos para editar exámenes."
         )
 
@@ -1443,7 +1444,7 @@ def panel_editar_examen_view(request, examen_id: int):
 def gestion_usuarios_view(request):
     """Directorio administrativo de usuarios y equivalencias Azure AD (Entra ID)."""
     if not _es_admin_estricto(request.user):
-        return HttpResponseForbidden(
+        raise PermissionDenied(
             "Solo los administradores pueden gestionar usuarios y equivalencias."
         )
 

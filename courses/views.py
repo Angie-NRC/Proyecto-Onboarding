@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
-from django.http import HttpResponseForbidden
+
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -125,7 +125,7 @@ def curso_detalle_view(request, curso_id: int):
         id=curso_id,
     )
     if not usuario_puede_ver_curso(request.user, curso):
-        return HttpResponseForbidden("No tienes permisos para ver este curso.")
+        raise PermissionDenied("No tienes permisos para ver este curso.")
 
     asignacion = AsignacionCurso.objects.filter(
         usuario=request.user, curso=curso
@@ -222,7 +222,7 @@ def leccion_detalle_view(request, leccion_id: int):
     curso = modulo.curso
 
     if not usuario_puede_ver_curso(request.user, curso):
-        return HttpResponseForbidden("No tienes permisos para acceder a este curso.")
+        raise PermissionDenied("No tienes permisos para acceder a este curso.")
 
     if not modulo_desbloqueado(request.user, modulo):
         messages.warning(
@@ -302,7 +302,7 @@ def completar_leccion_view(request, leccion_id: int):
     try:
         marcar_leccion_completada(request.user, leccion)
     except PermissionDenied as exc:
-        return HttpResponseForbidden(str(exc))
+        raise PermissionDenied(str(exc))
 
     messages.success(request, f"Lección «{leccion.titulo}» marcada como completada.")
 
@@ -342,11 +342,11 @@ def constancia_curso_view(request, curso_id: int):
 
     if usuario_id_param and usuario_id_param != str(request.user.id):
         if not _es_admin_o_instructor(request.user):
-            return HttpResponseForbidden(
+            raise PermissionDenied(
                 "No tienes permisos para consultar la constancia de otro colaborador."
             )
         if not usuario_id_param.isdigit():
-            return HttpResponseForbidden("Identificador de colaborador inválido.")
+            raise PermissionDenied("Identificador de colaborador inválido.")
         titular = get_object_or_404(CustomUser, id=int(usuario_id_param))
     else:
         titular = request.user
@@ -354,7 +354,7 @@ def constancia_curso_view(request, curso_id: int):
     if not usuario_puede_ver_curso(titular, curso) and not _es_admin_o_instructor(
         request.user
     ):
-        return HttpResponseForbidden("No tienes permisos para acceder a este curso.")
+        raise PermissionDenied("No tienes permisos para acceder a este curso.")
 
     progreso = calcular_progreso_curso(titular, curso)
     asignacion = AsignacionCurso.objects.filter(usuario=titular, curso=curso).first()
