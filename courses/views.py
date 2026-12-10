@@ -118,6 +118,28 @@ def catalogo_view(request):
 
 
 @login_required
+def mis_cursos_view(request):
+    """Lista las asignaciones del usuario actual con su porcentaje de progreso."""
+    asignaciones = list(
+        AsignacionCurso.objects.filter(usuario=request.user)
+        .select_related("curso")
+        .order_by("fecha_limite", "curso__titulo")
+    )
+    progresos_map = calcular_progreso_cursos_lote(
+        request.user, [a.curso for a in asignaciones]
+    )
+    items = [
+        {
+            "asignacion": a,
+            "curso": a.curso,
+            "progreso": progresos_map.get(a.curso_id),
+        }
+        for a in asignaciones
+    ]
+    return render(request, "mis_cursos.html", {"items": items})
+
+
+@login_required
 def curso_detalle_view(request, curso_id: int):
     """Vista de detalle modular de un curso con acordeón de lecciones y candados."""
     curso = get_object_or_404(

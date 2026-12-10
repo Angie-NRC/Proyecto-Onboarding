@@ -585,3 +585,79 @@ class AuthViewsTests(TestCase):
         )
         self.assertRedirects(resp_ok, "/admin/", fetch_redirect_response=False)
         self.assertTrue(CustomUser.objects.filter(azure_oid="oid-callback-1").exists())
+
+
+class PerfilCuentaTests(TestCase):
+    def setUp(self):
+        self.local = CustomUser.objects.create_user(
+            username="local", email="local@nrc.no", password="ClaveVieja123!"
+        )
+        self.ms = CustomUser.objects.create_user(
+            username="ms", email="ms@nrc.no", password="x", azure_oid="oid-perfil-1"
+        )
+        self.url = reverse("users:perfil_cuenta")
+
+    def _png_bytes(self):
+        from io import BytesIO
+
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new("RGB", (2, 2), "red").save(buf, format="PNG")
+        return buf.getvalue()
+
+    def test_requiere_login(self):
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 302)
+
+    def test_avatar_mayor_a_2mb_se_rechaza(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from users.forms import AvatarForm
+
+        contenido = self._png_bytes() + b"\0" * (2 * 1024 * 1024)
+        archivo = SimpleUploadedFile("grande.png", contenido, content_type="image/png")
+        form = AvatarForm({}, {"avatar": archivo}, instance=self.local)
+        self.assertFalse(form.is_valid())
+        self.assertIn("avatar", form.errors)
+
+    def test_avatar_gif_se_rechaza(self):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        from users.forms import AvatarForm
+
+        buf = BytesIO()
+        Image.new("RGB", (2, 2)).save(buf, format="GIF")
+        archivo = SimpleUploadedFile("anim.GIF", buf.getvalue(), content_type="image/gif")
+        form = AvatarForm({}, {"avatar": archivo}, instance=self.local)
+        self.assertFalse(form.is_valid())
+        self.assertIn("JPG o PNG", form.errors["avatar"][0])
+
+    def test_usuario_microsoft_no_ve_formulario_password(self):
+        self.client.force_login(self.ms)
+        resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Tu contraseña se administra en Microsoft 365.")
+        self.assertNotContains(resp, 'name="new_password1"')
+
+    def test_usuario_local_cambia_password(self):
+        self.client.force_login(self.local)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'name="new_password1"')
+        resp = self.client.post(
+            self.url,
+            {
+                "accion": "password",
+                "old_password": "ClaveVieja123!",
+                "new_password1": "ClaveNueva456!xyz",
+                "new_password2": "ClaveNueva456!xyz",
+            },
+        )
+        self.assertRedirects(resp, self.url)
+        self.local.refresh_from_db()
+        self.assertTrue(self.local.check_password("ClaveNueva456!xyz"))
+        # La sesión sigue activa
+        self.assertEqual(self.client.get(self.url).status_code, 200)

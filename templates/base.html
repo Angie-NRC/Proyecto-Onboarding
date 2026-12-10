@@ -81,11 +81,11 @@
       </a>
       <a href="{% url 'mi_progreso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'mi_progreso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
         <span class="material-symbols-outlined text-[22px]">school</span>
-        <span>Mi Progreso</span>
+        <span>Perfil</span>
       </a>
       <a href="{% url 'catalogo' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'catalogo' or request.resolver_match.url_name == 'curso_detalle' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
         <span class="material-symbols-outlined text-[22px]">menu_book</span>
-        <span>Catálogo de Cursos</span>
+        <span>Mis cursos</span>
       </a>
       {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}
       <div class="pt-3 mt-2 border-t border-surface-variant">
@@ -148,12 +148,12 @@
 
       <a href="{% url 'mi_progreso' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'mi_progreso' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
         <span class="material-symbols-outlined text-[22px]">school</span>
-        <span>Mi Progreso</span>
+        <span>Perfil</span>
       </a>
 
       <a href="{% url 'catalogo' %}" class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors hover:bg-surface-variant {% if request.resolver_match.url_name == 'catalogo' or request.resolver_match.url_name == 'curso_detalle' %}text-primary font-bold bg-surface-container-high border-r-4 border-primary{% else %}text-on-surface-variant{% endif %}">
         <span class="material-symbols-outlined text-[22px]">menu_book</span>
-        <span>Catálogo de Cursos</span>
+        <span>Mis cursos</span>
       </a>
 
       {% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}

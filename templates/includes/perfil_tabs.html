@@ -1,0 +1,11 @@
+{% url 'mi_progreso' as url_progreso %}
+<nav class="flex gap-2 border-b border-surface-variant" aria-label="Secciones del perfil">
+  <a href="{{ url_progreso|default:'/mi-progreso/' }}"
+     class="px-4 py-2 text-sm font-semibold border-b-2 {% if request.resolver_match.url_name == 'mi_progreso' %}border-primary text-primary{% else %}border-transparent text-on-surface-variant hover:text-primary{% endif %}">
+    Mi progreso
+  </a>
+  <a href="{% url 'users:perfil_cuenta' %}"
+     class="px-4 py-2 text-sm font-semibold border-b-2 {% if request.resolver_match.url_name == 'perfil_cuenta' %}border-primary text-primary{% else %}border-transparent text-on-surface-variant hover:text-primary{% endif %}">
+    Mi cuenta
+  </a>
+</nav>

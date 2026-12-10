@@ -2,13 +2,21 @@ import secrets
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
+from django.contrib.auth import (
+    authenticate,
+    login as auth_login,
+    logout as auth_logout,
+    update_session_auth_hash,
+)
 from django.http import HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
+from users.forms import AvatarForm
 from users.models import CustomUser
 from users.services.microsoft_auth import (
     MOCK_PROFILES,
@@ -191,4 +199,42 @@ def microsoft_mock_login_view(request):
         request,
         "users/microsoft_mock.html",
         {"profiles": MOCK_PROFILES},
+    )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def perfil_cuenta_view(request):
+    """Página "Mi cuenta": datos Microsoft (solo lectura), avatar y contraseña local."""
+    user = request.user
+    es_microsoft = user.azure_oid is not None
+    avatar_form = AvatarForm(instance=user)
+    password_form = None if es_microsoft else PasswordChangeForm(user)
+
+    if request.method == "POST":
+        accion = request.POST.get("accion")
+        if accion == "avatar":
+            avatar_form = AvatarForm(request.POST, request.FILES, instance=user)
+            if avatar_form.is_valid():
+                avatar_form.save()
+                messages.success(request, "Tu foto de perfil se actualizó.")
+                return redirect("users:perfil_cuenta")
+            # Evita que la instancia muestre un avatar inválido sin guardar.
+            user.refresh_from_db()
+        elif accion == "password" and not es_microsoft:
+            password_form = PasswordChangeForm(user, request.POST)
+            if password_form.is_valid():
+                usuario = password_form.save()
+                update_session_auth_hash(request, usuario)
+                messages.success(request, "Tu contraseña se cambió correctamente.")
+                return redirect("users:perfil_cuenta")
+
+    return render(
+        request,
+        "perfil_cuenta.html",
+        {
+            "es_microsoft": es_microsoft,
+            "avatar_form": avatar_form,
+            "password_form": password_form,
+        },
     )

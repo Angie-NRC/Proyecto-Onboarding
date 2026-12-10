@@ -1,11 +1,22 @@
 from django.urls import path
+from django.views.generic import RedirectView
+
+from users import views as users_views
 
 from . import views
 
 urlpatterns = [
     path("", views.dashboard_view, name="dashboard"),
     path("dashboard/", views.dashboard_view, name="dashboard_alt"),
-    path("mi-progreso/", views.mi_progreso_view, name="mi_progreso"),
+    # name "mi_progreso" primero (resuelve y marca el menu); "perfil" es alias de reverse
+    path("perfil/", views.mi_progreso_view, name="mi_progreso"),
+    path("perfil/", views.mi_progreso_view, name="perfil"),
+    path("perfil/cuenta/", users_views.perfil_cuenta_view, name="perfil_cuenta_nuevo"),
+    path(
+        "mi-progreso/",
+        RedirectView.as_view(pattern_name="perfil", permanent=True),
+        name="mi_progreso_legacy",
+    ),
     path("panel/reportes/", views.reportes_admin_view, name="reportes_admin"),
     path("panel/contenido/", views.subir_recurso_view, name="subir_recurso"),
     path("panel/cursos/", views.subir_recurso_view, name="gestion_cursos"),

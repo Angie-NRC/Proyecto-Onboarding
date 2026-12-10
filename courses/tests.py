@@ -739,3 +739,34 @@ class PdfExtractorTests(TestCase):
         bloques = _partir_texto("x" * 250, max_caracteres=100)
         self.assertTrue(all(len(b) <= 100 for b in bloques))
         self.assertEqual("".join(bloques), "x" * 250)
+
+
+class MisCursosViewTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username="mc_user", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.otro = CustomUser.objects.create_user(
+            username="mc_otro", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.curso_a = Curso.objects.create(
+            titulo="Curso Propio", estado=Curso.Estado.PUBLICADO
+        )
+        self.curso_b = Curso.objects.create(
+            titulo="Curso Ajeno", estado=Curso.Estado.PUBLICADO
+        )
+        AsignacionCurso.objects.create(usuario=self.user, curso=self.curso_a)
+        AsignacionCurso.objects.create(usuario=self.otro, curso=self.curso_b)
+
+    def test_usuario_ve_solo_sus_asignaciones(self):
+        self.client.force_login(self.user)
+        resp = self.client.get(reverse("courses:mis_cursos"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Curso Propio")
+        self.assertNotContains(resp, "Curso Ajeno")
+        self.assertEqual(len(resp.context["items"]), 1)
+
+    def test_anonimo_redirige_a_login(self):
+        resp = self.client.get(reverse("courses:mis_cursos"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn("login", resp["Location"])
