@@ -679,3 +679,63 @@ class NavegacionYConstanciaTests(TestCase):
         )
         self.assertEqual(resp_inst.status_code, 200)
         self.assertContains(resp_inst, f"NRC-{self.curso.id:03d}-{self.empleado.id:04d}")
+
+
+class PdfExtractorTests(TestCase):
+    @staticmethod
+    def _pdf_de_prueba(paginas):
+        import pymupdf
+
+        doc = pymupdf.open()
+        for numero, lineas_cuerpo in enumerate(paginas, start=1):
+            pagina = doc.new_page()
+            pagina.insert_text((72, 40), "ACME Manual Corporativo", fontsize=9)
+            y = 90
+            for texto, tamano in lineas_cuerpo:
+                pagina.insert_text((72, y), texto, fontsize=tamano)
+                y += tamano * 1.6
+            pagina.insert_text((72, 810), f"Página {numero}", fontsize=9)
+        return doc.tobytes()
+
+    def test_extrae_titulos_y_quita_cabecera_y_pie(self):
+        from courses.services.pdf_extractor import extraer_estructura_pdf
+
+        pdf = self._pdf_de_prueba([
+            [("1. Seguridad", 18), ("Usa siempre tu credencial.", 11)],
+            [("Reporta incidentes al líder.", 11), ("2. Ética", 18), ("Trata a todos con respeto.", 11)],
+        ])
+        secciones = extraer_estructura_pdf(pdf)
+        titulos = [s.titulo for s in secciones]
+        self.assertEqual(titulos, ["1. Seguridad", "2. Ética"])
+        self.assertIn("Usa siempre tu credencial.", secciones[0].texto)
+        self.assertIn("Reporta incidentes al líder.", secciones[0].texto)
+        self.assertIn("Trata a todos con respeto.", secciones[1].texto)
+        textos = " ".join(s.texto for s in secciones)
+        self.assertNotIn("ACME", textos)
+        self.assertNotIn("Página", textos)
+
+    def test_texto_antes_del_primer_titulo_va_a_introduccion(self):
+        from courses.services.pdf_extractor import extraer_estructura_pdf
+
+        pdf = self._pdf_de_prueba([
+            [("Texto de bienvenida inicial.", 11), ("1. Objetivo", 18), ("Detalle del objetivo.", 11)],
+        ])
+        secciones = extraer_estructura_pdf(pdf)
+        self.assertEqual(secciones[0].titulo, "Introducción")
+        self.assertEqual(secciones[1].titulo, "1. Objetivo")
+
+    def test_parte_textos_largos_en_bloques_acotados(self):
+        from courses.services.pdf_extractor import _partir_texto
+
+        texto = "\n".join(["Párrafo número %d con algo de texto." % i for i in range(10)])
+        bloques = _partir_texto(texto, max_caracteres=80)
+        self.assertGreater(len(bloques), 1)
+        self.assertTrue(all(len(b) <= 80 for b in bloques))
+        self.assertIn("Párrafo número 9 con algo de texto.", " ".join(bloques))
+
+    def test_partir_texto_sin_espacios_corta_por_caracteres(self):
+        from courses.services.pdf_extractor import _partir_texto
+
+        bloques = _partir_texto("x" * 250, max_caracteres=100)
+        self.assertTrue(all(len(b) <= 100 for b in bloques))
+        self.assertEqual("".join(bloques), "x" * 250)
