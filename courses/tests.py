@@ -23,6 +23,7 @@ from courses.services.progreso import (
     calcular_progreso_curso,
     marcar_leccion_completada,
     modulo_desbloqueado,
+    sincronizar_estado_asignacion,
 )
 from quizzes.models import Examen, IntentoExamen, Pregunta
 from users.models import CustomUser, Pais, Unidad
@@ -396,6 +397,65 @@ class ProgresoYDesbloqueoTests(TestCase):
         self.assertEqual(progreso["porcentaje_lecciones"], 100)
         self.assertTrue(progreso["curso_completado"])
 
+        self.asignacion.refresh_from_db()
+        self.assertEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)
+
+
+class ExamenFinalCursoCompletadoTests(TestCase):
+    def setUp(self):
+        self.empleado = CustomUser.objects.create_user(
+            username="emp_final", password="Password123!", rol=CustomUser.Rol.EMPLEADO
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso con Examen Final",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        self.mod1 = Modulo.objects.create(curso=self.curso, titulo="M1", orden=1)
+        self.mod2 = Modulo.objects.create(curso=self.curso, titulo="M2", orden=2)
+        self.l1 = Leccion.objects.create(
+            modulo=self.mod1, titulo="L1", tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Uno", orden=1,
+        )
+        self.l2 = Leccion.objects.create(
+            modulo=self.mod2, titulo="L2", tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Dos", orden=1,
+        )
+        self.examen_m1 = Examen.objects.create(modulo=self.mod1, titulo="Examen M1")
+        Pregunta.objects.create(examen=self.examen_m1, texto="P1", orden=1)
+        self.examen_final = Examen.objects.create(curso=self.curso, titulo="Final")
+        Pregunta.objects.create(examen=self.examen_final, texto="PF", orden=1)
+        self.asignacion = AsignacionCurso.objects.create(
+            usuario=self.empleado, curso=self.curso
+        )
+
+    def _aprobar(self, examen):
+        IntentoExamen.objects.create(
+            usuario=self.empleado, examen=examen, numero_intento=1,
+            puntaje_obtenido=100, aprobado=True,
+        )
+
+    def test_lecciones_completas_sin_examen_final_no_completa(self):
+        marcar_leccion_completada(self.empleado, self.l1)
+        # M2 sigue bloqueado hasta aprobar el examen del módulo 1
+        self.assertFalse(modulo_desbloqueado(self.empleado, self.mod2))
+        with self.assertRaises(PermissionDenied):
+            marcar_leccion_completada(self.empleado, self.l2)
+        self._aprobar(self.examen_m1)
+        self.assertTrue(modulo_desbloqueado(self.empleado, self.mod2))
+        marcar_leccion_completada(self.empleado, self.l2)
+
+        progreso = calcular_progreso_curso(self.empleado, self.curso)
+        self.assertEqual(progreso["porcentaje_lecciones"], 100)
+        self.assertEqual(progreso["examenes_requeridos"], 2)
+        self.assertEqual(progreso["examenes_aprobados"], 1)
+        self.assertFalse(progreso["curso_completado"])
+        self.asignacion.refresh_from_db()
+        self.assertNotEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)
+
+        # Aprobar el examen final completa la asignación
+        self._aprobar(self.examen_final)
+        sincronizar_estado_asignacion(self.empleado, self.curso)
         self.asignacion.refresh_from_db()
         self.assertEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)
 

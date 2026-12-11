@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from .models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
 
 
-@admin.action(description="Recalcular asignaciones obligatorias")
+@admin.action(description="Recalcular inducciones de usuarios seleccionados")
 def recalcular_asignaciones_seleccionados(modeladmin, request, queryset):
     from courses.services.asignaciones import recalcular_asignaciones_usuario
 

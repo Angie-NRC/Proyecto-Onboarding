@@ -1,3 +1,4 @@
+import logging
 import secrets
 
 from django.conf import settings
@@ -27,6 +28,8 @@ from users.services.microsoft_auth import (
     obtener_perfil_graph,
     sincronizar_usuario_microsoft,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_next_url(request, candidate: str | None = None, fallback: str | None = None) -> str:
@@ -139,10 +142,21 @@ def microsoft_callback_view(request):
         return redirect("users:login")
 
     if "error" in request.GET:
-        detalle = request.GET.get("error_description") or request.GET.get("error")
-        messages.error(
-            request, f"Microsoft canceló o rechazó el inicio de sesión: {detalle}"
+        logger.warning(
+            "Microsoft devolvió error en el callback: %s (%s)",
+            request.GET.get("error"),
+            request.GET.get("error_description", ""),
         )
+        if request.GET.get("error") == "access_denied":
+            messages.error(
+                request,
+                "Cancelaste el inicio de sesión con Microsoft. Puedes intentarlo de nuevo cuando quieras.",
+            )
+        else:
+            messages.error(
+                request,
+                "Microsoft rechazó el inicio de sesión. Intenta nuevamente o contacta al administrador.",
+            )
         return redirect("users:login")
 
     code = request.GET.get("code")

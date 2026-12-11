@@ -115,11 +115,14 @@ def intercambiar_codigo_por_token(
         redirect_uri=destino,
     )
     if not isinstance(resultado, dict) or "access_token" not in resultado:
-        detalle = ""
         if isinstance(resultado, dict):
-            detalle = resultado.get("error_description") or resultado.get("error") or ""
+            logger.warning(
+                "Microsoft rechazó el código de autorización: %s",
+                resultado.get("error_description") or resultado.get("error"),
+            )
         raise MicrosoftAuthError(
-            f"No fue posible obtener el token de acceso de Microsoft. {detalle}".strip()
+            "No fue posible obtener el token de acceso de Microsoft. "
+            "El código pudo haber expirado o ser inválido; inicia sesión nuevamente."
         )
     return resultado
 

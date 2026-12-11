@@ -661,3 +661,117 @@ class PerfilCuentaTests(TestCase):
         self.assertTrue(self.local.check_password("ClaveNueva456!xyz"))
         # La sesión sigue activa
         self.assertEqual(self.client.get(self.url).status_code, 200)
+
+
+@override_settings(
+    AZURE_CLIENT_ID="cid",
+    AZURE_CLIENT_SECRET="sec",
+    AZURE_TENANT_ID="ten",
+)
+class MicrosoftCallbackErroresTests(TestCase):
+    def _preparar_state(self):
+        session = self.client.session
+        session["ms_auth_state"] = "estado-ok"
+        session["ms_auth_next"] = "/"
+        session.save()
+
+    def _mensajes(self, resp):
+        return [str(m) for m in resp.wsgi_request._messages]
+
+    def _assert_login_con_mensaje(self, resp, fragmento):
+        self.assertRedirects(resp, reverse("users:login"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        mensajes = self._mensajes(resp)
+        self.assertTrue(
+            any(fragmento in m for m in mensajes), f"{fragmento!r} no en {mensajes}"
+        )
+
+    def test_usuario_cancela_access_denied(self):
+        self._preparar_state()
+        resp = self.client.get(
+            reverse("users:microsoft_callback"),
+            {
+                "state": "estado-ok",
+                "error": "access_denied",
+                "error_description": "AADSTS65004: The user declined to consent",
+            },
+        )
+        self._assert_login_con_mensaje(resp, "Cancelaste el inicio de sesión")
+        self.assertFalse(any("AADSTS" in m for m in self._mensajes(resp)))
+
+    def test_state_invalido_mensaje_en_espanol(self):
+        self._preparar_state()
+        resp = self.client.get(
+            reverse("users:microsoft_callback"), {"state": "otro", "code": "x"}
+        )
+        self._assert_login_con_mensaje(resp, "validación de seguridad")
+
+    @patch("users.services.microsoft_auth.msal.ConfidentialClientApplication")
+    def test_codigo_invalido_o_expirado(self, mock_msal_cls):
+        mock_msal_cls.return_value.acquire_token_by_authorization_code.return_value = {
+            "error": "invalid_grant",
+            "error_description": "AADSTS70008: The provided authorization code expired",
+        }
+        self._preparar_state()
+        resp = self.client.get(
+            reverse("users:microsoft_callback"),
+            {"state": "estado-ok", "code": "vencido"},
+        )
+        self._assert_login_con_mensaje(resp, "expirado o ser inválido")
+        self.assertFalse(any("AADSTS" in m for m in self._mensajes(resp)))
+
+    @patch("users.views.obtener_perfil_graph")
+    @patch("users.views.intercambiar_codigo_por_token")
+    def test_graph_falla(self, mock_token, mock_graph):
+        mock_token.return_value = {"access_token": "tok"}
+        mock_graph.side_effect = MicrosoftAuthError(
+            "Error de conexión al consultar el perfil en Microsoft Graph."
+        )
+        self._preparar_state()
+        resp = self.client.get(
+            reverse("users:microsoft_callback"),
+            {"state": "estado-ok", "code": "ok"},
+        )
+        self._assert_login_con_mensaje(resp, "Microsoft Graph")
+
+
+class AccionAdminRecalcularInduccionesTests(TestCase):
+    def test_accion_masiva_crea_asignaciones(self):
+        pais = Pais.objects.create(nombre="Colombia", codigo="CO")
+        unidad = Unidad.objects.create(nombre="ICT")
+        empleado = CustomUser.objects.create_user(
+            username="emp_accion", password="Password123!", unidad=unidad, pais=pais
+        )
+        curso = Curso.objects.create(
+            titulo="Inducción ICT",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        curso.unidades_objetivo.add(unidad)
+        curso.paises_objetivo.add(pais)
+        AsignacionCurso.objects.filter(usuario=empleado).delete()
+
+        admin_user = CustomUser.objects.create_superuser(
+            username="root_accion", password="Password123!", email="r@nrc.no"
+        )
+        self.client.force_login(admin_user)
+
+        url = reverse("admin:users_customuser_changelist")
+        resp_lista = self.client.get(url)
+        self.assertContains(
+            resp_lista, "Recalcular inducciones de usuarios seleccionados"
+        )
+
+        resp = self.client.post(
+            url,
+            {
+                "action": "recalcular_asignaciones_seleccionados",
+                "_selected_action": [str(empleado.pk)],
+            },
+            follow=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(
+            AsignacionCurso.objects.filter(usuario=empleado, curso=curso).exists()
+        )
+        self.assertContains(resp, "Asignaciones recalculadas para 1 usuario(s)")

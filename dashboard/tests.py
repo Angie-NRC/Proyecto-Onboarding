@@ -1329,6 +1329,21 @@ class ViajeCompletoAdministradorE2ETests(TestCase):
         self.assertIn("emp_objetivo_e2e", csv_txt)
         self.assertIn("Gestión de Emergencias", csv_txt)
 
+        # 7. El curso publicado aparece en reportes (cumplimiento) del admin
+        resp_rep = self.client.get(reverse("reportes_admin"))
+        self.assertEqual(resp_rep.status_code, 200)
+        self.assertContains(resp_rep, "Gestión de Emergencias")
+        self.assertContains(resp_rep, "emp_objetivo_e2e")
+
+        # 8. El empleado asignado lo ve en su dashboard y catálogo
+        self.client.force_login(self.empleado)
+        resp_dash = self.client.get(reverse("dashboard"))
+        self.assertEqual(resp_dash.status_code, 200)
+        self.assertContains(resp_dash, "Gestión de Emergencias")
+        resp_cat = self.client.get(reverse("catalogo"))
+        self.assertEqual(resp_cat.status_code, 200)
+        self.assertContains(resp_cat, "Gestión de Emergencias")
+
 
 class SeguridadYOptimizacionSQLTests(TestCase):
     def setUp(self):
@@ -1500,3 +1515,49 @@ class SeguridadYOptimizacionSQLTests(TestCase):
             },
         ):
             call_command("check", deploy=True, fail_level="WARNING")
+
+
+class PanelAdminPlantillasRenderTests(TestCase):
+    """Las pantallas del panel renderizan sin referencias al modelo antiguo."""
+
+    def setUp(self):
+        self.admin = CustomUser.objects.create_user(
+            username="admin_render",
+            password="Password123!",
+            rol=CustomUser.Rol.ADMIN,
+            is_staff=True,
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso Render", estado=Curso.Estado.PUBLICADO
+        )
+        self.modulo = Modulo.objects.create(curso=self.curso, titulo="Mod", orden=1)
+        self.leccion = Leccion.objects.create(
+            modulo=self.modulo,
+            titulo="Lec",
+            tipo=Leccion.Tipo.LECTURA,
+            contenido_texto="Texto",
+            orden=1,
+        )
+        self.examen = Examen.objects.create(modulo=self.modulo, titulo="Ex")
+        self.pregunta = Pregunta.objects.create(
+            examen=self.examen, texto="P", orden=1
+        )
+        OpcionRespuesta.objects.create(
+            pregunta=self.pregunta, texto="A", es_correcta=True
+        )
+        self.client.force_login(self.admin)
+
+    def test_pantallas_panel_renderizan_200(self):
+        urls = [
+            reverse("subir_recurso"),
+            reverse("panel_curso_detalle", args=[self.curso.id]),
+            reverse("panel_editar_leccion", args=[self.leccion.id]),
+            reverse("panel_editar_examen", args=[self.examen.id]),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                resp = self.client.get(url)
+                self.assertEqual(resp.status_code, 200)
+        resp = self.client.get(reverse("panel_curso_detalle", args=[self.curso.id]))
+        self.assertContains(resp, "Lec")
+        self.assertContains(resp, "Ex")
