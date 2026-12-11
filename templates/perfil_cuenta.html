@@ -2,6 +2,9 @@
 
 {% block title %}Mi cuenta - NRC Training Portal{% endblock %}
 {% block header_title %}Mi cuenta{% endblock %}
+{% block topbar_user %}
+<span class="text-xs sm:text-sm text-secondary font-medium">{{ request.user.get_full_name|default:request.user.username }}</span>
+{% endblock %}
 
 {% block content %}
 <div class="max-w-[900px] mx-auto w-full flex flex-col gap-8 pb-16">

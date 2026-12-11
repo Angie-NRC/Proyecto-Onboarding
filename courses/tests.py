@@ -632,14 +632,15 @@ class NavegacionYConstanciaTests(TestCase):
     def test_drawer_movil_y_constancia_curso_completado(self):
         self.client.force_login(self.empleado)
 
-        # Drawer móvil y rol en cabecera
+        # Sin barra lateral ni drawer; rol y cierre de sesión en cabecera
         resp_det = self.client.get(
             reverse("courses:curso_detalle", args=[self.curso.id])
         )
         self.assertEqual(resp_det.status_code, 200)
-        self.assertContains(resp_det, 'id="mobileSidebar"')
-        self.assertContains(resp_det, 'id="mobileMenuBtn"')
+        self.assertNotContains(resp_det, 'id="mobileSidebar"')
+        self.assertNotContains(resp_det, 'id="mobileMenuBtn"')
         self.assertContains(resp_det, "Empleado")
+        self.assertContains(resp_det, "door_open")
 
         # Si aún no completa el curso, constancia redirige al detalle
         resp_pend = self.client.get(

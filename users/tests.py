@@ -510,7 +510,7 @@ class AuthViewsTests(TestCase):
                 "next": "https://evil.example.com/steal",
             },
         )
-        self.assertRedirects(resp_ok, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertRedirects(resp_ok, reverse("catalogo"), fetch_redirect_response=False)
         self.assertEqual(int(self.client.session["_auth_user_id"]), self.u2.id)
 
         self.client.logout()
@@ -545,7 +545,7 @@ class AuthViewsTests(TestCase):
         resp_post = self.client.post(
             reverse("users:microsoft_mock"), {"profile_key": "empleado"}
         )
-        self.assertRedirects(resp_post, reverse("dashboard"), fetch_redirect_response=False)
+        self.assertRedirects(resp_post, reverse("catalogo"), fetch_redirect_response=False)
         self.assertTrue(
             CustomUser.objects.filter(azure_oid="mock-oid-empleado-001").exists()
         )

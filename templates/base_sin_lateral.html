@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{# Layout sin barra lateral: catálogo, curso, lecciones y evaluaciones. #}
+{% block sidebar %}{% endblock %}
+{% block menu_button %}{% endblock %}
+{% block topbar_nav %}
+{% if request.user.is_authenticated %}
+{% if request.resolver_match.url_name != 'catalogo' and request.resolver_match.url_name != 'mis_cursos_catalogo' %}
+<a href="{% url 'mi_progreso' %}" class="hidden sm:inline text-xs font-bold text-primary hover:underline">Perfil</a>
+{% endif %}
+<a href="{% url 'mis_cursos_raiz' %}" class="hidden sm:inline text-xs font-bold text-primary hover:underline">Mis cursos</a>
+{% if request.resolver_match.url_name != 'catalogo' and request.resolver_match.url_name != 'mis_cursos_catalogo' %}
+<a href="{% url 'catalogo' %}" class="hidden sm:inline text-xs font-bold text-primary hover:underline">Catálogo</a>
+{% endif %}
+{% if request.user.is_staff or request.user.is_superuser or request.user.rol == 'ADMIN' or request.user.rol == 'INSTRUCTOR' %}
+<a href="{% url 'reportes_admin' %}" class="hidden sm:inline text-xs font-bold text-primary hover:underline">Gestión</a>
+{% endif %}
+{% endif %}
+{% endblock %}
