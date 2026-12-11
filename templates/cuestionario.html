@@ -21,9 +21,9 @@
         Intento {{ intento.numero_intento }} de {{ examen.max_intentos }} · Nota mínima: {{ examen.puntaje_minimo_aprobacion }}%
       </span>
       {% if segundos_restantes is not None %}
-        <div class="flex items-center gap-1.5 bg-error-container text-red-800 px-3 py-1 rounded-full text-xs font-bold font-mono">
+        <div id="quiz-timer-box" class="flex items-center gap-1.5 bg-surface-container text-on-surface px-3 py-1 rounded-full text-xs font-bold font-mono" role="timer" aria-live="off">
           <span class="material-symbols-outlined text-[16px]">timer</span>
-          <span id="quiz-timer">--:--</span>
+          <span id="quiz-timer" data-segundos="{{ segundos_restantes }}">--:--</span>
         </div>
       {% endif %}
     </div>
@@ -39,7 +39,13 @@
       <p class="text-xs text-on-surface-variant">Total de preguntas: {{ preguntas|length }}</p>
     </header>
 
-    <form method="POST" action="{% url 'quizzes:presentar_examen' examen.id %}" class="flex flex-col gap-6">
+    {% if segundos_restantes is not None %}
+      <div id="quiz-timeup" class="hidden bg-error-container text-red-800 border border-red-300 rounded-lg px-4 py-3 text-sm font-semibold" role="alert">
+        Se acabó el tiempo. Enviando tus respuestas...
+      </div>
+    {% endif %}
+
+    <form id="quiz-form" method="POST" action="{% url 'quizzes:presentar_examen' examen.id %}" class="flex flex-col gap-6">
       {% csrf_token %}
 
       {% for pregunta in preguntas %}
@@ -95,20 +101,44 @@
 
 {% if segundos_restantes is not None %}
 <script>
-  let seconds = {{ segundos_restantes }};
-  const timerElement = document.getElementById('quiz-timer');
-  function renderTimer() {
-    const mins = Math.floor(seconds / 60);
-    const rem = seconds % 60;
-    timerElement.textContent = `${mins.toString().padStart(2, '0')}:${rem.toString().padStart(2, '0')}`;
-  }
-  renderTimer();
-  setInterval(() => {
-    if (seconds > 0) {
-      seconds--;
-      renderTimer();
+  (function () {
+    const timerElement = document.getElementById('quiz-timer');
+    const box = document.getElementById('quiz-timer-box');
+    const aviso = document.getElementById('quiz-timeup');
+    const form = document.getElementById('quiz-form');
+    let seconds = parseInt(timerElement.dataset.segundos, 10) || 0;
+    let enviado = false;
+    // Se envía unos segundos antes del límite para que el servidor aún acepte las respuestas.
+    const MARGEN_ENVIO = 3;
+
+    function renderTimer() {
+      const mins = Math.floor(seconds / 60);
+      const rem = seconds % 60;
+      timerElement.textContent = String(mins).padStart(2, '0') + ':' + String(rem).padStart(2, '0');
+      if (seconds < 60) {
+        box.classList.remove('bg-surface-container', 'text-on-surface');
+        box.classList.add('bg-error-container', 'text-red-800');
+      }
     }
-  }, 1000);
+
+    function tiempoAgotado() {
+      if (enviado) return;
+      enviado = true;
+      clearInterval(intervalo);
+      aviso.classList.remove('hidden');
+      form.submit();
+    }
+
+    renderTimer();
+    const intervalo = setInterval(function () {
+      if (seconds > 0) {
+        seconds--;
+        renderTimer();
+      }
+      if (seconds <= MARGEN_ENVIO) tiempoAgotado();
+    }, 1000);
+    if (seconds <= MARGEN_ENVIO) tiempoAgotado();
+  })();
 </script>
 {% endif %}
 {% endblock %}

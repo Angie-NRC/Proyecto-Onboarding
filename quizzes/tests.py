@@ -343,6 +343,29 @@ class QuizzesViewsTests(TestCase):
             pregunta=self.p2, texto="Clave 123", es_correcta=False
         )
 
+    def test_cuestionario_con_limite_muestra_reloj(self):
+        self.examen.tiempo_limite_minutos = 10
+        self.examen.save()
+        self.client.force_login(self.usuario)
+        resp = self.client.get(
+            reverse("quizzes:presentar_examen", args=[self.examen.id])
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'id="quiz-timer"')
+        segundos = resp.context["segundos_restantes"]
+        self.assertGreater(segundos, 0)
+        self.assertLessEqual(segundos, 10 * 60)
+        self.assertContains(resp, f'data-segundos="{segundos}"')
+
+    def test_cuestionario_sin_limite_no_muestra_reloj(self):
+        self.client.force_login(self.usuario)
+        resp = self.client.get(
+            reverse("quizzes:presentar_examen", args=[self.examen.id])
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.context["segundos_restantes"])
+        self.assertNotContains(resp, 'id="quiz-timer"')
+
     def test_presentar_examen_resultados_y_permisos(self):
         self.client.force_login(self.usuario)
 
