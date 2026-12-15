@@ -633,12 +633,51 @@ class LeccionViewsTests(TestCase):
         self.assertContains(resp_d, "<iframe")
         self.assertContains(resp_d, "manual_seguridad.pdf")
 
+        # Sin avance suficiente no se puede completar (video 80%, lectura 100%)
+        resp_x = self.client.post(
+            reverse("courses:completar_leccion", args=[self.l_video.id])
+        )
+        self.assertRedirects(
+            resp_x, reverse("courses:leccion_detalle", args=[self.l_video.id])
+        )
+        self.client.post(
+            reverse("courses:avance_leccion", args=[self.l_video.id]), {"porcentaje": 79}
+        )
+        self.assertFalse(
+            ProgresoLeccion.objects.filter(
+                usuario=self.empleado, leccion=self.l_video, completado=True
+            ).exists()
+        )
+        r = self.client.post(
+            reverse("courses:avance_leccion", args=[self.l_video.id]), {"porcentaje": 80}
+        )
+        self.assertTrue(r.json()["cumple"])
+        # El avance nunca baja
+        r = self.client.post(
+            reverse("courses:avance_leccion", args=[self.l_video.id]), {"porcentaje": 10}
+        )
+        self.assertEqual(r.json()["porcentaje"], 80)
+
         # Completar primera lección redirige a la segunda
         resp_c1 = self.client.post(
             reverse("courses:completar_leccion", args=[self.l_video.id])
         )
         self.assertRedirects(
             resp_c1, reverse("courses:leccion_detalle", args=[self.l_lectura.id])
+        )
+
+        # La lectura exige 100% de scroll
+        resp_l = self.client.post(
+            reverse("courses:completar_leccion", args=[self.l_lectura.id])
+        )
+        self.assertRedirects(
+            resp_l, reverse("courses:leccion_detalle", args=[self.l_lectura.id])
+        )
+        self.client.post(
+            reverse("courses:avance_leccion", args=[self.l_lectura.id]), {"porcentaje": 100}
+        )
+        self.client.post(
+            reverse("courses:completar_leccion", args=[self.l_lectura.id])
         )
 
         # Completar última lección del módulo redirige al examen del módulo

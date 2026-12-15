@@ -22,14 +22,15 @@
           <div class="relative aspect-video w-full bg-black">
             {% if contexto_leccion.modo == 'embed' and contexto_leccion.embed_url %}
               <iframe
-                src="{{ contexto_leccion.embed_url }}"
+                id="leccionIframe"
+                src="{{ contexto_leccion.embed_url }}{% if contexto_leccion.proveedor == 'youtube' %}?enablejsapi=1{% endif %}"
                 title="{{ leccion.titulo }}"
                 class="w-full h-full border-0"
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowfullscreen
               ></iframe>
             {% elif contexto_leccion.archivo_url %}
-              <video controls class="w-full h-full">
+              <video id="leccionVideo" controls class="w-full h-full">
                 <source src="{{ contexto_leccion.archivo_url }}">
                 Tu navegador no soporta la reproducción directa de video.
               </video>
@@ -41,7 +42,7 @@
           </div>
         </div>
       {% elif leccion.tipo == 'LECTURA' %}
-        <article class="bg-white rounded-xl p-6 md:p-8 shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border border-surface-variant">
+        <article id="leccionLectura" class="bg-white rounded-xl p-6 md:p-8 shadow-[0px_4px_20px_rgba(0,0,0,0.05)] border border-surface-variant">
           <div class="prose prose-sm md:prose-base max-w-none text-on-surface space-y-4 leading-relaxed">
             {{ contexto_leccion.html_lectura|safe }}
           </div>
@@ -102,6 +103,21 @@
           {{ leccion.titulo }}
         </h1>
 
+        {% if avance_requerido and not ya_completada %}
+        <div id="avanceBox">
+          <div class="flex justify-between items-center mb-1.5">
+            <span id="avanceTexto" class="text-xs text-on-surface-variant font-medium">
+              {% if leccion.tipo == 'VIDEO' %}Video visto{% else %}Lectura recorrida{% endif %}
+              (mínimo {{ avance_requerido }}%)
+            </span>
+            <span id="avanceValor" class="text-xs font-bold text-primary-container">{{ avance_guardado }}%</span>
+          </div>
+          <div class="w-full h-2 bg-surface-variant rounded-full overflow-hidden">
+            <div id="avanceBarra" class="h-full bg-primary-container rounded-full transition-all" style="width: {{ avance_guardado }}%;"></div>
+          </div>
+        </div>
+        {% endif %}
+
         <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-surface-variant">
           <div class="flex items-center gap-2">
             {% if leccion_anterior %}
@@ -123,7 +139,9 @@
 
           <form method="POST" action="{% url 'courses:completar_leccion' leccion.id %}">
             {% csrf_token %}
-            <button type="submit" class="px-5 py-2.5 bg-primary-container text-white rounded-xl text-xs font-bold hover:bg-primary transition-colors flex items-center gap-2 shadow-sm cursor-pointer">
+            <button type="submit" id="btnCompletar"
+              {% if avance_requerido and not ya_completada and avance_guardado < avance_requerido %}disabled title="Completa el avance mínimo para continuar"{% endif %}
+              class="px-5 py-2.5 bg-primary-container text-white rounded-xl text-xs font-bold hover:bg-primary transition-colors flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-container">
               <span class="material-symbols-outlined text-[18px]">check_circle</span>
               <span>{% if ya_completada %}Continuar al siguiente paso{% else %}Completar y continuar{% endif %}</span>
             </button>
@@ -190,4 +208,112 @@
     </div>
   </div>
 </div>
+{% endblock %}
+
+{% block extra_scripts %}
+{% if avance_requerido and not ya_completada %}
+<script>
+(function () {
+  var REQ = {{ avance_requerido }};
+  var URL_AVANCE = "{% url 'courses:avance_leccion' leccion.id %}";
+  var CSRF = "{{ csrf_token }}";
+  var TIPO = "{{ leccion.tipo }}";
+  var maxPct = {{ avance_guardado }};
+  var enviado = maxPct;
+  var btn = document.getElementById('btnCompletar');
+  var barra = document.getElementById('avanceBarra');
+  var valor = document.getElementById('avanceValor');
+
+  function pintar() {
+    if (barra) barra.style.width = maxPct + '%';
+    if (valor) valor.textContent = maxPct + '%';
+    if (btn && maxPct >= REQ) { btn.disabled = false; btn.removeAttribute('title'); }
+  }
+  function enviar(forzar) {
+    if (maxPct <= enviado && !forzar) return;
+    enviado = maxPct;
+    var fd = new FormData();
+    fd.append('porcentaje', maxPct);
+    fd.append('csrfmiddlewaretoken', CSRF);
+    fetch(URL_AVANCE, { method: 'POST', body: fd, credentials: 'same-origin', keepalive: true }).catch(function () {});
+  }
+  function reportar(p) {
+    p = Math.max(0, Math.min(100, Math.floor(p)));
+    if (p > maxPct) { maxPct = p; pintar(); }
+  }
+  setInterval(function () { enviar(false); }, 5000);
+  window.addEventListener('pagehide', function () { enviar(false); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) enviar(false); });
+
+  // Segundos realmente vistos (saltar adelante no suma). Se recuerdan en el navegador.
+  function crearRastreador(duracionFn) {
+    var clave = 'nrc.visto.{{ request.user.id }}.{{ leccion.id }}';
+    var vistos = {};
+    try { vistos = JSON.parse(localStorage.getItem(clave) || '{}'); } catch (e) {}
+    var ultimo = null;
+    return function (t) {
+      var dur = duracionFn();
+      if (!dur || !isFinite(dur) || dur <= 0) return;
+      if (ultimo !== null && Math.abs(t - ultimo) <= 3) {
+        for (var s = Math.floor(Math.min(t, ultimo)); s <= Math.floor(Math.max(t, ultimo)); s++) vistos[s] = 1;
+      } else {
+        vistos[Math.floor(t)] = 1;
+      }
+      ultimo = t;
+      var total = Math.ceil(dur);
+      var n = Object.keys(vistos).length;
+      reportar(Math.min(100, (n / total) * 100));
+      try { localStorage.setItem(clave, JSON.stringify(vistos)); } catch (e) {}
+    };
+  }
+
+  if (TIPO === 'LECTURA') {
+    var art = document.getElementById('leccionLectura');
+    // El scroll de la página ocurre dentro de <main>, no en la ventana.
+    var cont = document.querySelector('main') || document.scrollingElement;
+    function medirScroll() {
+      if (!art) return;
+      var r = art.getBoundingClientRect();
+      var c = cont.getBoundingClientRect();
+      var limite = Math.min(c.bottom, window.innerHeight);
+      var pct = ((limite - r.top) / r.height) * 100;
+      // Cuenta como 100% al llegar al final del texto (margen de 8 px).
+      if (r.bottom <= limite + 8) pct = 100;
+      reportar(pct);
+    }
+    cont.addEventListener('scroll', medirScroll, { passive: true });
+    window.addEventListener('scroll', medirScroll, { passive: true });
+    window.addEventListener('resize', medirScroll);
+    medirScroll();
+  } else if (TIPO === 'VIDEO') {
+    var vid = document.getElementById('leccionVideo');
+    var ifr = document.getElementById('leccionIframe');
+    if (vid) {
+      var rastrear = crearRastreador(function () { return vid.duration; });
+      vid.addEventListener('timeupdate', function () { if (!vid.paused) rastrear(vid.currentTime); });
+      vid.addEventListener('pause', function () { enviar(false); });
+      vid.addEventListener('ended', function () { enviar(false); });
+    } else if (ifr) {
+      var player = null;
+      var rastrearYT = crearRastreador(function () { return player && player.getDuration ? player.getDuration() : 0; });
+      var tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      document.head.appendChild(tag);
+      var previo = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (previo) previo();
+        player = new YT.Player('leccionIframe', {
+          events: {
+            onStateChange: function (e) { if (e.data === 2 || e.data === 0) enviar(false); }
+          }
+        });
+        setInterval(function () {
+          if (player && player.getPlayerState && player.getPlayerState() === 1) rastrearYT(player.getCurrentTime());
+        }, 1000);
+      };
+    }
+  }
+})();
+</script>
+{% endif %}
 {% endblock %}

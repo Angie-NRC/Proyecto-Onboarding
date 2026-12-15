@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Q
+from django.http import JsonResponse
 
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -16,6 +17,10 @@ from courses.services.progreso import (
     calcular_progreso_modulo,
     marcar_leccion_completada,
     modulo_desbloqueado,
+    porcentaje_guardado,
+    porcentaje_requerido,
+    registrar_avance_leccion,
+    AvanceInsuficiente,
 )
 from quizzes.models import IntentoExamen
 from quizzes.services.evaluacion import obtener_estado_examen_usuario
@@ -301,12 +306,39 @@ def leccion_detalle_view(request, leccion_id: int):
             "leccion": leccion,
             "contexto_leccion": contexto_leccion,
             "ya_completada": leccion.id in completadas_ids,
+            "avance_requerido": porcentaje_requerido(leccion),
+            "avance_guardado": porcentaje_guardado(request.user, leccion),
             "progreso_modulo": progreso_modulo,
             "lecciones_modulo": lecciones_modulo,
             "leccion_anterior": leccion_anterior,
             "siguiente_leccion": siguiente_leccion,
             "examenes_modulo": examenes_modulo,
         },
+    )
+
+
+@login_required
+@require_POST
+def avance_leccion_view(request, leccion_id: int):
+    """Guarda el porcentaje visto de una lección (video o scroll de lectura)."""
+    leccion = get_object_or_404(
+        Leccion.objects.select_related("modulo", "modulo__curso"), id=leccion_id
+    )
+    try:
+        porcentaje = int(float(request.POST.get("porcentaje", "")))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "porcentaje inválido"}, status=400)
+    try:
+        guardado = registrar_avance_leccion(request.user, leccion, porcentaje)
+    except PermissionDenied:
+        return JsonResponse({"error": "sin permiso"}, status=403)
+    requerido = porcentaje_requerido(leccion)
+    return JsonResponse(
+        {
+            "porcentaje": guardado,
+            "requerido": requerido,
+            "cumple": guardado >= requerido,
+        }
     )
 
 
@@ -322,9 +354,12 @@ def completar_leccion_view(request, leccion_id: int):
     curso = modulo.curso
 
     try:
-        marcar_leccion_completada(request.user, leccion)
+        marcar_leccion_completada(request.user, leccion, exigir_avance=True)
     except PermissionDenied as exc:
         raise PermissionDenied(str(exc))
+    except AvanceInsuficiente as exc:
+        messages.warning(request, str(exc))
+        return redirect("courses:leccion_detalle", leccion_id=leccion.id)
 
     messages.success(request, f"Lección «{leccion.titulo}» marcada como completada.")
 

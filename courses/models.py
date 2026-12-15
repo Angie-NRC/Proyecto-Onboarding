@@ -171,6 +171,7 @@ class ProgresoLeccion(models.Model):
     )
     completado = models.BooleanField(default=False)
     fecha_completado = models.DateTimeField(null=True, blank=True)
+    porcentaje_visto = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         verbose_name = "Progreso de Lección"

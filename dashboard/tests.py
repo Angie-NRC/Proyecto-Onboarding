@@ -1072,6 +1072,7 @@ class ViajeCompletoEmpleadoE2ETests(TestCase):
                 self.client.get(reverse("courses:leccion_detalle", args=[lec.id])).status_code,
                 200,
             )
+            self.client.post(reverse("courses:avance_leccion", args=[lec.id]), {"porcentaje": 100})
             self.client.post(reverse("courses:completar_leccion", args=[lec.id]))
 
         self.assertEqual(
@@ -1122,6 +1123,7 @@ class ViajeCompletoEmpleadoE2ETests(TestCase):
         )
 
         # 6. Completar Módulo 2 y aprobar examen final -> COMPLETADO + Constancia 200
+        self.client.post(reverse("courses:avance_leccion", args=[self.lec_mod2.id]), {"porcentaje": 100})
         self.client.post(reverse("courses:completar_leccion", args=[self.lec_mod2.id]))
         self.client.get(reverse("quizzes:presentar_examen", args=[self.ex_final.id]))
         self.client.post(

@@ -212,10 +212,68 @@ def sincronizar_estado_asignacion(
     return asignacion
 
 
+PORCENTAJE_MIN_VIDEO = 80
+PORCENTAJE_MIN_LECTURA = 100
+PROVEEDORES_VIDEO_MEDIBLES = ("youtube",)
+
+
+class AvanceInsuficiente(Exception):
+    """El usuario aún no vio lo mínimo requerido de la lección."""
+
+
+def porcentaje_requerido(leccion: Leccion) -> int:
+    """Porcentaje mínimo para completar: video 80%, lectura 100% (scroll)."""
+    if leccion.tipo == Leccion.Tipo.LECTURA:
+        return PORCENTAJE_MIN_LECTURA
+    if leccion.tipo == Leccion.Tipo.VIDEO:
+        # Solo se puede medir YouTube y archivos propios; el resto no exige.
+        from courses.services.lecciones import resolver_embed_video
+
+        if leccion.archivo_video and not (leccion.video_url or "").strip():
+            return PORCENTAJE_MIN_VIDEO
+        embed = resolver_embed_video(leccion.video_url)
+        if embed["valido"] and embed["proveedor"] in PROVEEDORES_VIDEO_MEDIBLES:
+            return PORCENTAJE_MIN_VIDEO
+        if not embed["valido"] and leccion.archivo_video:
+            return PORCENTAJE_MIN_VIDEO
+        return 0
+    return 0
+
+
+def porcentaje_guardado(usuario: CustomUser, leccion: Leccion) -> int:
+    """Mayor porcentaje visto registrado; 100 si la lección ya está completada."""
+    progreso = ProgresoLeccion.objects.filter(usuario=usuario, leccion=leccion).first()
+    if not progreso:
+        return 0
+    return 100 if progreso.completado else progreso.porcentaje_visto
+
+
+def registrar_avance_leccion(
+    usuario: CustomUser, leccion: Leccion, porcentaje: int
+) -> int:
+    """Guarda el mayor porcentaje visto (nunca baja). Devuelve el valor guardado."""
+    curso = leccion.modulo.curso
+    if not usuario_puede_ver_curso(usuario, curso):
+        raise PermissionDenied("No tienes permiso para acceder a este curso.")
+    if not modulo_desbloqueado(usuario, leccion.modulo):
+        raise PermissionDenied("Este módulo está bloqueado.")
+    porcentaje = max(0, min(100, int(porcentaje)))
+    progreso, _ = ProgresoLeccion.objects.get_or_create(
+        usuario=usuario, leccion=leccion
+    )
+    if porcentaje > progreso.porcentaje_visto:
+        progreso.porcentaje_visto = porcentaje
+        progreso.save(update_fields=["porcentaje_visto"])
+    return progreso.porcentaje_visto
+
+
 def marcar_leccion_completada(
-    usuario: CustomUser, leccion: Leccion
+    usuario: CustomUser, leccion: Leccion, exigir_avance: bool = False
 ) -> ProgresoLeccion:
-    """Registra una lección como completada verificando permisos y desbloqueo."""
+    """Registra una lección como completada verificando permisos y desbloqueo.
+
+    Con exigir_avance=True también valida el porcentaje visto mínimo.
+    """
     curso = leccion.modulo.curso
     if not usuario_puede_ver_curso(usuario, curso):
         raise PermissionDenied("No tienes permiso para acceder a este curso.")
@@ -223,6 +281,13 @@ def marcar_leccion_completada(
         raise PermissionDenied(
             "Debes aprobar la evaluación del módulo anterior para continuar."
         )
+    if exigir_avance:
+        requerido = porcentaje_requerido(leccion)
+        if requerido and porcentaje_guardado(usuario, leccion) < requerido:
+            raise AvanceInsuficiente(
+                "Aún no completas el avance mínimo de la lección "
+                f"({requerido}%)."
+            )
 
     progreso, creado = ProgresoLeccion.objects.get_or_create(
         usuario=usuario,
