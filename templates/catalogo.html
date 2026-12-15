@@ -85,13 +85,6 @@
 
           {% if item.asignacion and item.asignacion.estado == 'COMPLETADO' %}
             <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="px-3 py-1 bg-green-100 text-green-800 rounded-lg text-xs font-bold">Completado</a>
-          {% elif item.asignacion %}
-            <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors">Ver Módulo</a>
-          {% elif not item.curso.es_obligatorio and item.curso.estado == 'PUBLICADO' %}
-            <form method="post" action="{% url 'courses:inscribir_curso' item.curso.id %}">
-              {% csrf_token %}
-              <button type="submit" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors cursor-pointer">Inscribirme</button>
-            </form>
           {% else %}
             <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="px-4 py-2 bg-primary hover:bg-primary-container text-white text-xs font-bold rounded-lg transition-colors">Ver Módulo</a>
           {% endif %}
