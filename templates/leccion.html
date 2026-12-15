@@ -103,7 +103,13 @@
           {{ leccion.titulo }}
         </h1>
 
-        {% if avance_requerido and not ya_completada %}
+        {% if not inscrito %}
+        <div class="rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium px-3 py-2">
+          Estás viendo esta lección sin inscripción: tu avance no se registra. Inscríbete en el curso para que cuente.
+        </div>
+        {% endif %}
+
+        {% if inscrito and avance_requerido and not ya_completada %}
         <div id="avanceBox">
           <div class="flex justify-between items-center mb-1.5">
             <span id="avanceTexto" class="text-xs text-on-surface-variant font-medium">
@@ -129,18 +135,12 @@
             <a href="{% url 'courses:curso_detalle' curso.id %}" class="px-4 py-2 bg-white border border-gray-300 text-on-surface rounded-lg text-xs font-semibold hover:bg-gray-50">
               Temario del Curso
             </a>
-            {% if siguiente_leccion %}
-              <a href="{% url 'courses:leccion_detalle' siguiente_leccion.id %}" class="px-4 py-2 bg-white border border-gray-300 text-on-surface rounded-lg text-xs font-semibold hover:bg-gray-50 flex items-center gap-1">
-                <span>Siguiente</span>
-                <span class="material-symbols-outlined text-[16px]">chevron_right</span>
-              </a>
-            {% endif %}
           </div>
 
           <form method="POST" action="{% url 'courses:completar_leccion' leccion.id %}">
             {% csrf_token %}
             <button type="submit" id="btnCompletar"
-              {% if avance_requerido and not ya_completada and avance_guardado < avance_requerido %}disabled title="Completa el avance mínimo para continuar"{% endif %}
+              {% if not inscrito %}disabled title="Inscríbete en el curso para registrar tu progreso"{% elif avance_requerido and not ya_completada and avance_guardado < avance_requerido %}disabled title="Completa el avance mínimo para continuar"{% endif %}
               class="px-5 py-2.5 bg-primary-container text-white rounded-xl text-xs font-bold hover:bg-primary transition-colors flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-primary-container">
               <span class="material-symbols-outlined text-[18px]">check_circle</span>
               <span>{% if ya_completada %}Continuar al siguiente paso{% else %}Completar y continuar{% endif %}</span>
@@ -211,7 +211,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
-{% if avance_requerido and not ya_completada %}
+{% if inscrito and avance_requerido and not ya_completada %}
 <script>
 (function () {
   var REQ = {{ avance_requerido }};
@@ -227,8 +227,7 @@
   function pintar() {
     if (barra) barra.style.width = maxPct + '%';
     if (valor) valor.textContent = maxPct + '%';
-    if (btn && maxPct >= REQ) { btn.disabled = false; btn.removeAttribute('title'); }
-  }
+    if (btn && maxPct >= REQ) { btn.disabled = false; btn.removeAttribute('title'); }  }
   function enviar(forzar) {
     if (maxPct <= enviado && !forzar) return;
     enviado = maxPct;

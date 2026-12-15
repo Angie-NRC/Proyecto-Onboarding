@@ -15,7 +15,9 @@ from courses.services.progreso import (
     calcular_progreso_curso,
     calcular_progreso_cursos_lote,
     calcular_progreso_modulo,
+    lecciones_previas_completas,
     marcar_leccion_completada,
+    usuario_inscrito,
     modulo_desbloqueado,
     porcentaje_guardado,
     porcentaje_requerido,
@@ -258,6 +260,11 @@ def leccion_detalle_view(request, leccion_id: int):
         )
         return redirect("courses:curso_detalle", curso_id=curso.id)
 
+    inscrito = usuario_inscrito(request.user, curso)
+    if inscrito and not lecciones_previas_completas(request.user, leccion):
+        messages.warning(request, "Debes completar las lecciones anteriores para acceder a esta.")
+        return redirect("courses:curso_detalle", curso_id=curso.id)
+
     contexto_leccion = preparar_contexto_leccion(leccion)
     progreso_modulo = calcular_progreso_modulo(request.user, modulo)
 
@@ -305,6 +312,7 @@ def leccion_detalle_view(request, leccion_id: int):
             "modulo": modulo,
             "leccion": leccion,
             "contexto_leccion": contexto_leccion,
+            "inscrito": inscrito,
             "ya_completada": leccion.id in completadas_ids,
             "avance_requerido": porcentaje_requerido(leccion),
             "avance_guardado": porcentaje_guardado(request.user, leccion),
@@ -356,7 +364,8 @@ def completar_leccion_view(request, leccion_id: int):
     try:
         marcar_leccion_completada(request.user, leccion, exigir_avance=True)
     except PermissionDenied as exc:
-        raise PermissionDenied(str(exc))
+        messages.warning(request, str(exc))
+        return redirect("courses:curso_detalle", curso_id=curso.id)
     except AvanceInsuficiente as exc:
         messages.warning(request, str(exc))
         return redirect("courses:leccion_detalle", leccion_id=leccion.id)

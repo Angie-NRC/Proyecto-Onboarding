@@ -50,6 +50,66 @@ def modulo_desbloqueado(usuario: CustomUser, modulo: Modulo) -> bool:
     return True
 
 
+def _es_privilegiado(usuario: CustomUser) -> bool:
+    return bool(
+        usuario.is_superuser
+        or usuario.is_staff
+        or getattr(usuario, "rol", None)
+        in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
+    )
+
+
+def usuario_inscrito(usuario: CustomUser, curso: Curso) -> bool:
+    """True si el usuario tiene asignación/inscripción al curso (admin/instructor exentos)."""
+    if not usuario or not getattr(usuario, "is_authenticated", False):
+        return False
+    if _es_privilegiado(usuario):
+        return True
+    return AsignacionCurso.objects.filter(usuario=usuario, curso=curso).exists()
+
+
+def _lecciones_pendientes_ids(usuario: CustomUser, lecciones_ids: list[int]) -> bool:
+    if not lecciones_ids:
+        return False
+    completadas = ProgresoLeccion.objects.filter(
+        usuario=usuario, leccion_id__in=lecciones_ids, completado=True
+    ).count()
+    return completadas < len(set(lecciones_ids))
+
+
+def lecciones_previas_completas(usuario: CustomUser, leccion: Leccion) -> bool:
+    """True si todas las lecciones anteriores del curso (orden de módulo y lección) están completas."""
+    if _es_privilegiado(usuario):
+        return True
+    previas: list[int] = []
+    for mod in leccion.modulo.curso.modulos.order_by("orden", "id"):
+        for lec in mod.lecciones.order_by("orden", "id"):
+            if lec.id == leccion.id:
+                return not _lecciones_pendientes_ids(usuario, previas)
+            previas.append(lec.id)
+    return True
+
+
+def lecciones_requeridas_examen_completas(usuario: CustomUser, examen: Examen) -> bool:
+    """Examen de módulo: lecciones del módulo y anteriores. Examen de curso: todas."""
+    if _es_privilegiado(usuario):
+        return True
+    ids: list[int] = []
+    if examen.modulo_id is not None:
+        modulo = examen.modulo
+        for mod in modulo.curso.modulos.order_by("orden", "id"):
+            ids.extend(mod.lecciones.values_list("id", flat=True))
+            if mod.id == modulo.id:
+                break
+    else:
+        ids = list(
+            Leccion.objects.filter(modulo__curso_id=examen.curso_id).values_list(
+                "id", flat=True
+            )
+        )
+    return not _lecciones_pendientes_ids(usuario, ids)
+
+
 def calcular_progreso_modulo(usuario: CustomUser, modulo: Modulo) -> dict[str, Any]:
     """Calcula métricas de avance de lecciones y exámenes para un módulo."""
     lecciones_ids = list(modulo.lecciones.values_list("id", flat=True))
@@ -257,6 +317,11 @@ def registrar_avance_leccion(
         raise PermissionDenied("No tienes permiso para acceder a este curso.")
     if not modulo_desbloqueado(usuario, leccion.modulo):
         raise PermissionDenied("Este módulo está bloqueado.")
+    if not usuario_inscrito(usuario, curso):
+        # Sin inscripción se puede ver la lección, pero no se guarda avance.
+        return 0
+    if not lecciones_previas_completas(usuario, leccion):
+        raise PermissionDenied("Debes completar las lecciones anteriores.")
     porcentaje = max(0, min(100, int(porcentaje)))
     progreso, _ = ProgresoLeccion.objects.get_or_create(
         usuario=usuario, leccion=leccion
@@ -281,6 +346,10 @@ def marcar_leccion_completada(
         raise PermissionDenied(
             "Debes aprobar la evaluación del módulo anterior para continuar."
         )
+    if not usuario_inscrito(usuario, curso):
+        raise PermissionDenied("Debes estar inscrito en el curso.")
+    if not lecciones_previas_completas(usuario, leccion):
+        raise PermissionDenied("Debes completar las lecciones anteriores.")
     if exigir_avance:
         requerido = porcentaje_requerido(leccion)
         if requerido and porcentaje_guardado(usuario, leccion) < requerido:

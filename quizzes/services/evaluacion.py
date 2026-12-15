@@ -6,7 +6,12 @@ from django.utils import timezone
 
 from courses.models import Curso
 from courses.services.lecciones import usuario_puede_ver_curso
-from courses.services.progreso import modulo_desbloqueado, sincronizar_estado_asignacion
+from courses.services.progreso import (
+    lecciones_requeridas_examen_completas,
+    modulo_desbloqueado,
+    sincronizar_estado_asignacion,
+    usuario_inscrito,
+)
 from quizzes.models import Examen, IntentoExamen, RespuestaEstudiante
 from users.models import CustomUser
 
@@ -104,6 +109,10 @@ def obtener_estado_examen_usuario(
 
     if not tiene_acceso:
         motivo_bloqueo = "No tienes acceso a este curso."
+    elif not usuario_inscrito(usuario, curso):
+        motivo_bloqueo = "Debes estar inscrito en el curso para presentar este examen."
+    elif not lecciones_requeridas_examen_completas(usuario, examen):
+        motivo_bloqueo = "Debes completar todas las lecciones anteriores para presentar este examen."
     elif not tiene_preguntas:
         motivo_bloqueo = "Este examen aún no tiene preguntas configuradas."
     elif not desbloqueado:
@@ -139,6 +148,12 @@ def iniciar_intento(
 
     if not usuario_puede_ver_curso(usuario, curso):
         raise EvaluacionError("No tienes acceso a este curso.")
+    if not usuario_inscrito(usuario, curso):
+        raise EvaluacionError("Debes estar inscrito en el curso para presentar este examen.")
+    if not lecciones_requeridas_examen_completas(usuario, examen):
+        raise EvaluacionError(
+            "Debes completar todas las lecciones anteriores para presentar este examen."
+        )
     if not examen.preguntas.exists():
         raise ExamenSinPreguntasError("El examen no tiene preguntas configuradas.")
     if examen.modulo_id is not None and not modulo_desbloqueado(
