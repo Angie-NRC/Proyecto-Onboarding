@@ -8,4 +8,9 @@
      class="px-4 py-2 text-sm font-semibold border-b-2 {% if request.resolver_match.url_name == 'perfil_cuenta' %}border-primary text-primary{% else %}border-transparent text-on-surface-variant hover:text-primary{% endif %}">
     Mi cuenta
   </a>
+  <a href="{% url 'catalogo' %}"
+     class="ml-auto mb-1 inline-flex items-center gap-1 px-4 py-2 text-sm font-semibold rounded-lg border border-primary text-primary hover:bg-primary hover:text-on-primary">
+    <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_back</span>
+    Volver al catálogo
+  </a>
 </nav>
