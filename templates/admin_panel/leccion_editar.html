@@ -7,7 +7,7 @@
 <div class="max-w-[1100px] mx-auto w-full flex flex-col gap-6 pb-16">
   <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-surface-variant pb-4">
     <div>
-      <a href="{% url 'panel_curso_detalle' curso.id %}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline mb-2">
+      <a href="{% url 'panel_curso_detalle' curso.id %}?modulo={{ leccion.modulo_id }}" class="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline mb-2">
         <span class="material-symbols-outlined text-[16px]">arrow_back</span>
         Volver a {{ curso.titulo }}
       </a>

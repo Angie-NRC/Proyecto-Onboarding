@@ -120,13 +120,66 @@
         </label>
 
         <div>
-          <label class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1">Portada</label>
+          <label for="inputPortada" class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">Portada del curso</label>
+
+          <div
+            id="portadaDropzone"
+            class="relative aspect-video w-full rounded-xl overflow-hidden bg-gradient-to-br from-primary/85 to-primary-container flex items-center justify-center border border-surface-variant mb-2.5 cursor-pointer group transition-all"
+            title="Haz clic o arrastra una imagen para cambiar la portada"
+          >
+            <div id="portadaPlaceholder" class="{% if curso.portada %}hidden {% endif %}flex flex-col items-center justify-center text-white/95 gap-1.5 p-4 text-center pointer-events-none">
+              <span class="material-symbols-outlined text-[40px]">school</span>
+              <span class="text-xs font-semibold">Sin portada personalizada</span>
+              <span class="text-[10px] text-white/80">Haz clic o arrastra una imagen</span>
+            </div>
+
+            <img
+              id="portadaPreviewImg"
+              src="{% if curso.portada %}{{ curso.portada.url }}{% endif %}"
+              data-original-src="{% if curso.portada %}{{ curso.portada.url }}{% endif %}"
+              alt="Portada de {{ curso.titulo }}"
+              class="{% if not curso.portada %}hidden {% endif %}w-full h-full object-cover"
+            />
+
+            <span
+              id="portadaEstadoBadge"
+              class="{% if not curso.portada %}hidden {% endif %}absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/65 text-white backdrop-blur-xs pointer-events-none"
+            >
+              Portada actual
+            </span>
+
+            <button
+              type="button"
+              id="btnAmpliarPortada"
+              class="{% if not curso.portada %}hidden {% endif %}absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/65 hover:bg-black/80 text-white backdrop-blur-xs transition-colors"
+              title="Ampliar vista previa"
+              aria-label="Ampliar vista previa de portada"
+            >
+              <span class="material-symbols-outlined text-[16px] block">zoom_in</span>
+            </button>
+          </div>
+
           <input
+            id="inputPortada"
             type="file"
             name="portada"
             accept="image/*"
-            class="w-full text-xs text-on-surface-variant file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-surface-container-high file:text-on-surface"
+            class="w-full text-xs text-on-surface-variant file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-surface-container-high file:text-on-surface hover:file:bg-surface-variant file:cursor-pointer"
           />
+
+          <div id="portadaMeta" class="hidden mt-2 flex items-center justify-between gap-2 bg-primary-fixed/40 border border-primary/20 rounded-lg px-3 py-1.5 text-[11px] text-on-surface">
+            <span id="portadaNombre" class="truncate font-medium"></span>
+            <button type="button" id="btnQuitarPortada" class="text-red-600 font-bold hover:underline shrink-0">
+              Descartar cambio
+            </button>
+          </div>
+
+          {% if curso.portada %}
+            <label class="mt-2.5 flex items-center gap-2 text-xs text-red-700 cursor-pointer select-none">
+              <input id="chkLimpiarPortada" type="checkbox" name="limpiar_portada" class="rounded text-red-600 focus:ring-red-500" />
+              <span>Quitar portada actual y usar predeterminada</span>
+            </label>
+          {% endif %}
         </div>
 
         {% if unidades %}
@@ -165,13 +218,16 @@
 
     <!-- Módulos del curso (7 Cols) -->
     <div class="lg:col-span-7 flex flex-col gap-6">
-      <div class="bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs">
-        <h3 class="font-headline font-bold text-lg text-on-surface border-b border-surface-variant pb-3 mb-4 flex items-center gap-2">
-          <span class="material-symbols-outlined text-primary text-[20px]">create_new_folder</span>
-          Agregar Nuevo Módulo
-        </h3>
+      <details class="bg-surface-container-lowest rounded-2xl border border-surface-variant shadow-xs group" {% if not modulos %}open{% endif %}>
+        <summary class="list-none cursor-pointer select-none px-5 py-4 sm:px-6 flex items-center justify-between gap-3 hover:bg-surface-container-low/60 rounded-2xl transition-colors">
+          <span class="font-headline font-bold text-base sm:text-lg text-on-surface flex items-center gap-2">
+            <span class="material-symbols-outlined text-primary text-[20px]">create_new_folder</span>
+            Agregar Nuevo Módulo
+          </span>
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant transition-transform duration-200 group-open:rotate-180">expand_more</span>
+        </summary>
 
-        <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" class="flex flex-col gap-3">
+        <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" class="px-5 pb-5 sm:px-6 pt-3 border-t border-surface-variant flex flex-col gap-3">
           {% csrf_token %}
           <input type="hidden" name="action" value="crear_modulo" />
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -203,32 +259,64 @@
             </button>
           </div>
         </form>
-      </div>
+      </details>
 
       <!-- Lista ordenada de módulos -->
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-xs text-on-surface-variant">
-          Arrastra los módulos o lecciones desde <span class="material-symbols-outlined text-[14px] align-middle">drag_indicator</span> para cambiar el orden, o usa las flechas.
+          Haz clic en un módulo para desplegarlo (solo uno abierto a la vez). Arrastra desde <span class="material-symbols-outlined text-[14px] align-middle">drag_indicator</span> para cambiar el orden.
         </p>
-        <span id="estadoReordenamiento" class="text-[11px] font-bold text-green-700 hidden">Orden guardado</span>
+        <div class="flex items-center gap-3 shrink-0">
+          {% if modulos %}
+            <button type="button" id="btnContraerModulos" class="text-[11px] font-bold text-on-surface-variant hover:text-primary hover:underline">
+              Contraer todo
+            </button>
+          {% endif %}
+          <span id="estadoReordenamiento" class="text-[11px] font-bold text-green-700 hidden">Orden guardado</span>
+        </div>
       </div>
 
-      <div id="listaModulosSortable" class="flex flex-col gap-4">
+      <div id="listaModulosSortable" class="flex flex-col gap-3">
         {% for modulo in modulos %}
-          <section data-modulo-id="{{ modulo.id }}" draggable="true" class="modulo-card bg-surface-container-lowest rounded-2xl p-5 border border-surface-variant shadow-xs flex flex-col gap-4">
-            <div class="flex flex-col sm:flex-row justify-between items-start gap-3">
-              <div class="flex items-start gap-2">
-                <span class="material-symbols-outlined text-[18px] text-on-surface-variant cursor-grab mt-0.5 select-none" title="Arrastrar módulo">drag_indicator</span>
-                <div>
-                  <span class="text-[11px] font-bold uppercase tracking-wider text-primary">Módulo {{ modulo.orden }}</span>
-                  <h4 class="font-headline font-bold text-base text-on-surface">{{ modulo.titulo }}</h4>
-                  {% if modulo.descripcion %}
-                    <p class="text-xs text-on-surface-variant mt-0.5">{{ modulo.descripcion }}</p>
-                  {% endif %}
-                </div>
+          <section
+            id="modulo-card-{{ modulo.id }}"
+            data-modulo-id="{{ modulo.id }}"
+            draggable="true"
+            data-abierto="{% if modulo.id == modulo_abierto_id %}true{% else %}false{% endif %}"
+            class="modulo-card bg-surface-container-lowest rounded-2xl border shadow-xs transition-colors overflow-hidden {% if modulo.id == modulo_abierto_id %}border-primary/50 ring-1 ring-primary/15{% else %}border-surface-variant hover:border-primary/30{% endif %}"
+          >
+            <!-- Cabecera compacta del acordeón -->
+            <div class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                <span class="modulo-drag-handle material-symbols-outlined text-[18px] text-on-surface-variant cursor-grab select-none shrink-0" title="Arrastrar módulo">drag_indicator</span>
+
+                <button
+                  type="button"
+                  data-modulo-toggle
+                  aria-expanded="{% if modulo.id == modulo_abierto_id %}true{% else %}false{% endif %}"
+                  aria-controls="modulo-body-{{ modulo.id }}"
+                  class="flex-1 min-w-0 text-left flex flex-col sm:flex-row sm:items-center justify-between gap-2 cursor-pointer focus:outline-none"
+                >
+                  <div class="min-w-0">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-primary">Módulo {{ modulo.orden }}</span>
+                    <h4 class="font-headline font-bold text-base text-on-surface truncate">{{ modulo.titulo }}</h4>
+                    {% if modulo.descripcion %}
+                      <p class="text-xs text-on-surface-variant truncate mt-0.5">{{ modulo.descripcion }}</p>
+                    {% endif %}
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-on-surface-variant shrink-0">
+                    <span class="px-2 py-0.5 rounded-full bg-surface-container-low border border-surface-variant">
+                      {{ modulo.lecciones.all|length }} lección(es)
+                    </span>
+                    <span class="px-2 py-0.5 rounded-full bg-surface-container-low border border-surface-variant">
+                      {{ modulo.examenes.all|length }} eval.
+                    </span>
+                  </div>
+                </button>
               </div>
 
-              <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
                 <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
                   {% csrf_token %}
                   <input type="hidden" name="action" value="mover_modulo" />
@@ -263,184 +351,200 @@
                     <span class="material-symbols-outlined text-[16px]">delete</span>
                   </button>
                 </form>
+                <button
+                  type="button"
+                  data-modulo-toggle-btn
+                  aria-label="Desplegar o contraer módulo"
+                  title="Desplegar o contraer módulo"
+                  class="p-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface transition-colors"
+                >
+                  <span data-modulo-chevron class="material-symbols-outlined text-[20px] block transition-transform duration-200 {% if modulo.id == modulo_abierto_id %}rotate-180 text-primary{% endif %}">expand_more</span>
+                </button>
               </div>
             </div>
 
-            <!-- Edición rápida del módulo -->
-            <details class="bg-surface-container-low rounded-xl p-3">
-              <summary class="text-xs font-bold text-on-surface-variant cursor-pointer select-none">
-                Editar datos del módulo
-              </summary>
-              <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" class="mt-3 flex flex-col gap-2.5">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="editar_modulo" />
-                <input type="hidden" name="modulo_id" value="{{ modulo.id }}" />
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                  <input type="text" name="titulo" required value="{{ modulo.titulo }}" class="sm:col-span-3 bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
-                  <input type="number" name="orden" min="0" value="{{ modulo.orden }}" class="bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
-                </div>
-                <textarea name="descripcion" rows="2" class="bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface resize-none">{{ modulo.descripcion }}</textarea>
-                <div class="flex justify-end">
-                  <button type="submit" class="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary-container">
-                    Guardar módulo
-                  </button>
-                </div>
-              </form>
-            </details>
-
-            <!-- Lecciones del módulo -->
-            <div class="flex flex-col gap-2 pt-2 border-t border-surface-variant">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                  Lecciones ({{ modulo.lecciones.all|length }})
-                </span>
-              </div>
-
-              <div class="lista-lecciones-sortable flex flex-col gap-2" data-modulo-id="{{ modulo.id }}">
-              {% for leccion in modulo.lecciones.all %}
-                <div data-leccion-id="{{ leccion.id }}" draggable="true" class="leccion-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low border border-surface-variant">
-                  <div class="flex items-center gap-2.5 min-w-0">
-                    <span class="material-symbols-outlined text-[16px] text-on-surface-variant cursor-grab shrink-0 select-none" title="Arrastrar lección">drag_indicator</span>
-                    <span class="material-symbols-outlined text-[18px] text-primary shrink-0">
-                      {% if leccion.tipo == 'VIDEO' %}play_circle{% elif leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
-                    </span>
-                    <div class="min-w-0">
-                      <div class="text-sm font-semibold text-on-surface truncate">
-                        {{ leccion.orden }}. {{ leccion.titulo }}
-                      </div>
-                      <div class="text-[11px] text-on-surface-variant">
-                        {{ leccion.get_tipo_display }} · {{ leccion.duracion_minutos }} min
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center gap-1 shrink-0">
-                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
-                      {% csrf_token %}
-                      <input type="hidden" name="action" value="mover_leccion" />
-                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
-                      <input type="hidden" name="direccion" value="subir" />
-                      <button type="submit" title="Subir lección" class="p-1 rounded-lg border border-surface-variant bg-white hover:bg-surface-container text-on-surface-variant">
-                        <span class="material-symbols-outlined text-[15px]">arrow_upward</span>
-                      </button>
-                    </form>
-                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
-                      {% csrf_token %}
-                      <input type="hidden" name="action" value="mover_leccion" />
-                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
-                      <input type="hidden" name="direccion" value="bajar" />
-                      <button type="submit" title="Bajar lección" class="p-1 rounded-lg border border-surface-variant bg-white hover:bg-surface-container text-on-surface-variant">
-                        <span class="material-symbols-outlined text-[15px]">arrow_downward</span>
-                      </button>
-                    </form>
-                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
-                      {% csrf_token %}
-                      <input type="hidden" name="action" value="duplicar_leccion" />
-                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
-                      <button type="submit" title="Duplicar lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-on-surface hover:bg-surface-container">
-                        Duplicar
-                      </button>
-                    </form>
-                    <a href="{% url 'courses:leccion_detalle' leccion.id %}" title="Ver lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-tertiary hover:bg-surface-container">
-                      Ver
-                    </a>
-                    <a href="{% url 'panel_editar_leccion' leccion.id %}" class="px-2.5 py-1 rounded-lg bg-on-surface text-white text-[11px] font-bold hover:opacity-90">
-                      Editar
-                    </a>
-                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
-                      {% csrf_token %}
-                      <input type="hidden" name="action" value="eliminar_leccion" />
-                      <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
-                      <button type="submit" title="Eliminar lección" class="p-1 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50">
-                        <span class="material-symbols-outlined text-[15px]">delete</span>
-                      </button>
-                    </form>
-                  </div>
-                </div>
-              {% empty %}
-                <p class="text-xs text-on-surface-variant italic">Aún no hay lecciones en este módulo.</p>
-              {% endfor %}
-              </div>
-
-              <!-- Formulario interactivo para agregar lección polimórfica -->
-              <details class="bg-surface-container-low rounded-xl p-3 border border-dashed border-surface-variant mt-1">
-                <summary class="text-xs font-bold text-primary cursor-pointer select-none flex items-center gap-1">
-                  <span class="material-symbols-outlined text-[16px]">add_circle</span>
-                  Agregar lección (Video, Lectura o Documento PDF)
+            <!-- Cuerpo desplegable del módulo -->
+            <div
+              id="modulo-body-{{ modulo.id }}"
+              data-modulo-body
+              class="px-4 sm:px-5 pb-5 pt-4 border-t border-surface-variant flex flex-col gap-4 {% if modulo.id != modulo_abierto_id %}hidden{% endif %}"
+            >
+              <!-- Edición rápida del módulo -->
+              <details class="bg-surface-container-low rounded-xl p-3">
+                <summary class="text-xs font-bold text-on-surface-variant cursor-pointer select-none">
+                  Editar datos del módulo
                 </summary>
-                <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-3 leccion-form">
+                <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" class="mt-3 flex flex-col gap-2.5">
                   {% csrf_token %}
-                  <input type="hidden" name="action" value="crear_leccion" />
+                  <input type="hidden" name="action" value="editar_modulo" />
                   <input type="hidden" name="modulo_id" value="{{ modulo.id }}" />
-
                   <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-                    <input type="text" name="titulo" required placeholder="Título de la lección *" class="sm:col-span-2 bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
-                    <select name="tipo" class="tipo-leccion-select bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface">
-                      {% for codigo, etiqueta in tipos_leccion %}
-                        <option value="{{ codigo }}">{{ etiqueta }}</option>
-                      {% endfor %}
-                    </select>
-                    <input type="number" name="duracion_minutos" min="0" value="10" placeholder="Minutos" class="bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface" />
+                    <input type="text" name="titulo" required value="{{ modulo.titulo }}" class="sm:col-span-3 bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+                    <input type="number" name="orden" min="0" value="{{ modulo.orden }}" class="bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
                   </div>
-
-                  <div class="campo-video flex flex-col gap-2">
-                    <input type="url" name="video_url" placeholder="URL del video (YouTube, Vimeo, Loom o Google Drive)" class="bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
-                    <label class="text-[11px] text-on-surface-variant">
-                      O sube un archivo de video (MP4/WebM):
-                      <input type="file" name="archivo_video" accept="video/*" class="block mt-1 text-xs" />
-                    </label>
-                  </div>
-
-                  <div class="campo-lectura hidden">
-                    <textarea name="contenido_texto" rows="4" placeholder="Contenido de lectura en formato Markdown (ej. ## Título, listas con -, **negrita**)..." class="w-full bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface"></textarea>
-                  </div>
-
-                  <div class="campo-documento hidden">
-                    <label class="text-[11px] text-on-surface-variant">
-                      Archivo de documento (PDF, DOCX, XLSX):
-                      <input type="file" name="archivo_documento" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" class="block mt-1 text-xs" />
-                    </label>
-                  </div>
-
+                  <textarea name="descripcion" rows="2" class="bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface resize-none">{{ modulo.descripcion }}</textarea>
                   <div class="flex justify-end">
-                    <button type="submit" class="px-3.5 py-1.5 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary-container">
-                      Guardar lección
+                    <button type="submit" class="px-3 py-1.5 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary-container">
+                      Guardar módulo
                     </button>
                   </div>
                 </form>
               </details>
-            </div>
 
-            <!-- Exámenes del módulo -->
-            <div class="flex flex-col gap-2 pt-2 border-t border-surface-variant">
-              <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                Evaluaciones del módulo ({{ modulo.examenes.all|length }})
-              </span>
-              {% for examen in modulo.examenes.all %}
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
-                  <div>
-                    <div class="text-xs font-bold text-on-surface">{{ examen.titulo }}</div>
-                    <div class="text-[11px] text-on-surface-variant">
-                      Mínimo {{ examen.puntaje_minimo_aprobacion }}% · {{ examen.max_intentos }} intento(s)
+              <!-- Lecciones del módulo -->
+              <div class="flex flex-col gap-2 pt-2 border-t border-surface-variant">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                    Lecciones ({{ modulo.lecciones.all|length }})
+                  </span>
+                </div>
+
+                <div class="lista-lecciones-sortable flex flex-col gap-2" data-modulo-id="{{ modulo.id }}">
+                {% for leccion in modulo.lecciones.all %}
+                  <div data-leccion-id="{{ leccion.id }}" draggable="true" class="leccion-card flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-surface-container-low border border-surface-variant">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <span class="material-symbols-outlined text-[16px] text-on-surface-variant cursor-grab shrink-0 select-none" title="Arrastrar lección">drag_indicator</span>
+                      <span class="material-symbols-outlined text-[18px] text-primary shrink-0">
+                        {% if leccion.tipo == 'VIDEO' %}play_circle{% elif leccion.tipo == 'LECTURA' %}article{% else %}description{% endif %}
+                      </span>
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold text-on-surface truncate">
+                          {{ leccion.orden }}. {{ leccion.titulo }}
+                        </div>
+                        <div class="text-[11px] text-on-surface-variant">
+                          {{ leccion.get_tipo_display }} · {{ leccion.duracion_minutos }} min
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                      <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="mover_leccion" />
+                        <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                        <input type="hidden" name="direccion" value="subir" />
+                        <button type="submit" title="Subir lección" class="p-1 rounded-lg border border-surface-variant bg-white hover:bg-surface-container text-on-surface-variant">
+                          <span class="material-symbols-outlined text-[15px]">arrow_upward</span>
+                        </button>
+                      </form>
+                      <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="mover_leccion" />
+                        <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                        <input type="hidden" name="direccion" value="bajar" />
+                        <button type="submit" title="Bajar lección" class="p-1 rounded-lg border border-surface-variant bg-white hover:bg-surface-container text-on-surface-variant">
+                          <span class="material-symbols-outlined text-[15px]">arrow_downward</span>
+                        </button>
+                      </form>
+                      <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="duplicar_leccion" />
+                        <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                        <button type="submit" title="Duplicar lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-on-surface hover:bg-surface-container">
+                          Duplicar
+                        </button>
+                      </form>
+                      <a href="{% url 'courses:leccion_detalle' leccion.id %}" title="Ver lección" class="px-2 py-1 rounded-lg border border-surface-variant bg-white text-[11px] font-semibold text-tertiary hover:bg-surface-container">
+                        Ver
+                      </a>
+                      <a href="{% url 'panel_editar_leccion' leccion.id %}" class="px-2.5 py-1 rounded-lg bg-on-surface text-white text-[11px] font-bold hover:opacity-90">
+                        Editar
+                      </a>
+                      <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="eliminar_leccion" />
+                        <input type="hidden" name="leccion_id" value="{{ leccion.id }}" />
+                        <button type="submit" title="Eliminar lección" class="p-1 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50">
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                        </button>
+                      </form>
                     </div>
                   </div>
-                  <div class="flex items-center gap-1.5">
-                    <a href="{% url 'panel_editar_examen' examen.id %}" class="px-2.5 py-1 rounded-lg bg-primary text-white text-[11px] font-bold hover:bg-primary-container">
-                      Editar preguntas
-                    </a>
-                    <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
-                      {% csrf_token %}
-                      <input type="hidden" name="action" value="eliminar_examen" />
-                      <input type="hidden" name="examen_id" value="{{ examen.id }}" />
-                      <button type="submit" title="Eliminar examen" class="p-1 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50">
-                        <span class="material-symbols-outlined text-[15px]">delete</span>
-                      </button>
-                    </form>
-                  </div>
+                {% empty %}
+                  <p class="text-xs text-on-surface-variant italic">Aún no hay lecciones en este módulo.</p>
+                {% endfor %}
                 </div>
-              {% empty %}
-                <p class="text-[11px] text-on-surface-variant italic">Sin examen asignado a este módulo.</p>
-              {% endfor %}
+
+                <!-- Formulario interactivo para agregar lección polimórfica -->
+                <details class="bg-surface-container-low rounded-xl p-3 border border-dashed border-surface-variant mt-1">
+                  <summary class="text-xs font-bold text-primary cursor-pointer select-none flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[16px]">add_circle</span>
+                    Agregar lección (Video, Lectura o Documento PDF)
+                  </summary>
+                  <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}" enctype="multipart/form-data" class="mt-3 flex flex-col gap-3 leccion-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="crear_leccion" />
+                    <input type="hidden" name="modulo_id" value="{{ modulo.id }}" />
+
+                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <input type="text" name="titulo" required placeholder="Título de la lección *" class="sm:col-span-2 bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+                      <select name="tipo" class="tipo-leccion-select bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface">
+                        {% for codigo, etiqueta in tipos_leccion %}
+                          <option value="{{ codigo }}">{{ etiqueta }}</option>
+                        {% endfor %}
+                      </select>
+                      <input type="number" name="duracion_minutos" min="0" value="10" placeholder="Minutos" class="bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface" />
+                    </div>
+
+                    <div class="campo-video flex flex-col gap-2">
+                      <input type="url" name="video_url" placeholder="URL del video (YouTube, Vimeo, Loom o Google Drive)" class="bg-white border border-surface-variant rounded-lg px-3 py-1.5 text-xs text-on-surface" />
+                      <label class="text-[11px] text-on-surface-variant">
+                        O sube un archivo de video (MP4/WebM):
+                        <input type="file" name="archivo_video" accept="video/*" class="block mt-1 text-xs" />
+                      </label>
+                    </div>
+
+                    <div class="campo-lectura hidden">
+                      <textarea name="contenido_texto" rows="4" placeholder="Contenido de lectura en formato Markdown (ej. ## Título, listas con -, **negrita**)..." class="w-full bg-white border border-surface-variant rounded-lg p-2.5 text-xs text-on-surface"></textarea>
+                    </div>
+
+                    <div class="campo-documento hidden">
+                      <label class="text-[11px] text-on-surface-variant">
+                        Archivo de documento (PDF, DOCX, XLSX):
+                        <input type="file" name="archivo_documento" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx" class="block mt-1 text-xs" />
+                      </label>
+                    </div>
+
+                    <div class="flex justify-end">
+                      <button type="submit" class="px-3.5 py-1.5 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary-container">
+                        Guardar lección
+                      </button>
+                    </div>
+                  </form>
+                </details>
+              </div>
+
+              <!-- Exámenes del módulo -->
+              <div class="flex flex-col gap-2 pt-2 border-t border-surface-variant">
+                <span class="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                  Evaluaciones del módulo ({{ modulo.examenes.all|length }})
+                </span>
+                {% for examen in modulo.examenes.all %}
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                    <div>
+                      <div class="text-xs font-bold text-on-surface">{{ examen.titulo }}</div>
+                      <div class="text-[11px] text-on-surface-variant">
+                        Mínimo {{ examen.puntaje_minimo_aprobacion }}% · {{ examen.max_intentos }} intento(s)
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                      <a href="{% url 'panel_editar_examen' examen.id %}" class="px-2.5 py-1 rounded-lg bg-primary text-white text-[11px] font-bold hover:bg-primary-container">
+                        Editar preguntas
+                      </a>
+                      <form method="POST" action="{% url 'panel_curso_detalle' curso.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="eliminar_examen" />
+                        <input type="hidden" name="examen_id" value="{{ examen.id }}" />
+                        <button type="submit" title="Eliminar examen" class="p-1 rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50">
+                          <span class="material-symbols-outlined text-[15px]">delete</span>
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                {% empty %}
+                  <p class="text-[11px] text-on-surface-variant italic">Sin examen asignado a este módulo.</p>
+                {% endfor %}
+              </div>
             </div>
           </section>
         {% empty %}
@@ -530,11 +634,225 @@
       </section>
     </div>
   </div>
+
+  <!-- Modal de vista previa ampliada de portada -->
+  <div id="modalPortadaPreview" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Vista previa ampliada de portada">
+    <div class="relative max-w-4xl w-full flex flex-col items-center gap-3">
+      <button type="button" id="btnCerrarModalPortada" class="self-end p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors" aria-label="Cerrar vista previa">
+        <span class="material-symbols-outlined text-[24px] block">close</span>
+      </button>
+      <img id="modalPortadaImg" src="" alt="Portada ampliada" class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain bg-black" />
+    </div>
+  </div>
 </div>
 {% endblock %}
 
 {% block extra_scripts %}
 <script>
+  // Previsualización de portada (archivo nuevo, drag & drop, limpiar actual y modal ampliado)
+  (function () {
+    var dropzone = document.getElementById('portadaDropzone');
+    var input = document.getElementById('inputPortada');
+    var img = document.getElementById('portadaPreviewImg');
+    var placeholder = document.getElementById('portadaPlaceholder');
+    var badge = document.getElementById('portadaEstadoBadge');
+    var meta = document.getElementById('portadaMeta');
+    var nombre = document.getElementById('portadaNombre');
+    var btnQuitar = document.getElementById('btnQuitarPortada');
+    var chkLimpiar = document.getElementById('chkLimpiarPortada');
+    var btnAmpliar = document.getElementById('btnAmpliarPortada');
+    var modal = document.getElementById('modalPortadaPreview');
+    var modalImg = document.getElementById('modalPortadaImg');
+    var btnCerrarModal = document.getElementById('btnCerrarModalPortada');
+
+    if (!img || !input) return;
+    var originalSrc = img.getAttribute('data-original-src') || '';
+
+    function formatSize(bytes) {
+      if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function mostrarEstadoActual() {
+      var quitar = chkLimpiar && chkLimpiar.checked;
+      if (originalSrc && !quitar) {
+        img.src = originalSrc;
+        img.classList.remove('hidden');
+        if (placeholder) placeholder.classList.add('hidden');
+        if (badge) {
+          badge.textContent = 'Portada actual';
+          badge.classList.remove('hidden');
+        }
+        if (btnAmpliar) btnAmpliar.classList.remove('hidden');
+      } else {
+        img.src = '';
+        img.classList.add('hidden');
+        if (placeholder) placeholder.classList.remove('hidden');
+        if (badge) badge.classList.add('hidden');
+        if (btnAmpliar) btnAmpliar.classList.add('hidden');
+      }
+      if (meta) meta.classList.add('hidden');
+      if (nombre) nombre.textContent = '';
+    }
+
+    function previsualizarArchivo(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        input.value = '';
+        mostrarEstadoActual();
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        img.src = ev.target.result;
+        img.classList.remove('hidden');
+        if (placeholder) placeholder.classList.add('hidden');
+        if (badge) {
+          badge.textContent = 'Vista previa (sin guardar)';
+          badge.classList.remove('hidden');
+        }
+        if (btnAmpliar) btnAmpliar.classList.remove('hidden');
+        if (nombre) nombre.textContent = file.name + ' (' + formatSize(file.size) + ')';
+        if (meta) meta.classList.remove('hidden');
+        if (chkLimpiar) chkLimpiar.checked = false;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) {
+        mostrarEstadoActual();
+        return;
+      }
+      previsualizarArchivo(file);
+    });
+
+    if (dropzone) {
+      dropzone.addEventListener('click', function (ev) {
+        if (ev.target.closest('#btnAmpliarPortada')) return;
+        input.click();
+      });
+      dropzone.addEventListener('dragover', function (ev) {
+        ev.preventDefault();
+        dropzone.classList.add('ring-2', 'ring-primary', 'border-primary');
+      });
+      dropzone.addEventListener('dragleave', function () {
+        dropzone.classList.remove('ring-2', 'ring-primary', 'border-primary');
+      });
+      dropzone.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        dropzone.classList.remove('ring-2', 'ring-primary', 'border-primary');
+        var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (!file || !file.type || !file.type.startsWith('image/')) return;
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(file);
+          input.files = dt.files;
+        } catch (err) {}
+        previsualizarArchivo(file);
+      });
+    }
+
+    if (btnQuitar) {
+      btnQuitar.addEventListener('click', function () {
+        input.value = '';
+        mostrarEstadoActual();
+      });
+    }
+
+    if (chkLimpiar) {
+      chkLimpiar.addEventListener('change', function () {
+        if (input.files && input.files.length > 0 && chkLimpiar.checked) {
+          input.value = '';
+        }
+        mostrarEstadoActual();
+      });
+    }
+
+    function cerrarModal() {
+      if (modal) modal.classList.add('hidden');
+    }
+
+    if (btnAmpliar && modal && modalImg) {
+      btnAmpliar.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!img.src || img.classList.contains('hidden')) return;
+        modalImg.src = img.src;
+        modal.classList.remove('hidden');
+      });
+    }
+    if (btnCerrarModal) btnCerrarModal.addEventListener('click', cerrarModal);
+    if (modal) {
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal) cerrarModal();
+      });
+    }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') cerrarModal();
+    });
+  })();
+
+  // Acordeón exclusivo para módulos (solo uno abierto a la vez)
+  (function () {
+    var lista = document.getElementById('listaModulosSortable');
+    if (!lista) return;
+    var cards = Array.from(lista.querySelectorAll(':scope > .modulo-card'));
+
+    function setEstadoCard(card, abierto) {
+      card.setAttribute('data-abierto', abierto ? 'true' : 'false');
+      card.classList.toggle('border-primary/50', abierto);
+      card.classList.toggle('ring-1', abierto);
+      card.classList.toggle('ring-primary/15', abierto);
+      card.classList.toggle('border-surface-variant', !abierto);
+      card.classList.toggle('hover:border-primary/30', !abierto);
+
+      var body = card.querySelector('[data-modulo-body]');
+      if (body) body.classList.toggle('hidden', !abierto);
+
+      var trigger = card.querySelector('[data-modulo-toggle]');
+      if (trigger) trigger.setAttribute('aria-expanded', abierto ? 'true' : 'false');
+
+      var chevron = card.querySelector('[data-modulo-chevron]');
+      if (chevron) {
+        chevron.classList.toggle('rotate-180', abierto);
+        chevron.classList.toggle('text-primary', abierto);
+      }
+    }
+
+    function alternarModulo(card) {
+      var estabaAbierto = card.getAttribute('data-abierto') === 'true';
+      cards.forEach(function (otra) {
+        setEstadoCard(otra, otra === card ? !estabaAbierto : false);
+      });
+    }
+
+    cards.forEach(function (card) {
+      var trigger = card.querySelector('[data-modulo-toggle]');
+      var toggleBtn = card.querySelector('[data-modulo-toggle-btn]');
+      if (trigger) {
+        trigger.addEventListener('click', function () { alternarModulo(card); });
+      }
+      if (toggleBtn) {
+        toggleBtn.addEventListener('click', function () { alternarModulo(card); });
+      }
+
+      // Evita que seleccionar texto dentro de inputs/textareas dispare el drag de la tarjeta
+      card.querySelectorAll('input, textarea, select').forEach(function (campo) {
+        campo.addEventListener('focusin', function () { card.setAttribute('draggable', 'false'); });
+        campo.addEventListener('focusout', function () { card.setAttribute('draggable', 'true'); });
+        campo.addEventListener('mousedown', function () { card.setAttribute('draggable', 'false'); });
+        campo.addEventListener('mouseup', function () { card.setAttribute('draggable', 'true'); });
+      });
+    });
+
+    var btnContraer = document.getElementById('btnContraerModulos');
+    if (btnContraer) {
+      btnContraer.addEventListener('click', function () {
+        cards.forEach(function (card) { setEstadoCard(card, false); });
+      });
+    }
+  })();
+
   function actualizarCamposLeccion(form) {
     const select = form.querySelector('.tipo-leccion-select');
     if (!select) return;

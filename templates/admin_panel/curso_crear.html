@@ -1,0 +1,544 @@
+{% extends 'base.html' %}
+
+{% block title %}Crear Nuevo Curso - NRC Training Portal{% endblock %}
+{% block header_title %}Crear Nuevo Curso{% endblock %}
+
+{% block content %}
+<div class="max-w-[1200px] mx-auto w-full flex flex-col gap-6 pb-16">
+  <!-- Encabezado y flujo de pasos -->
+  <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-surface-variant pb-5">
+    <div class="min-w-0">
+      <a href="{% url 'subir_recurso' %}" class="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline mb-2.5">
+        <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+        Volver a Gestión de Cursos
+      </a>
+      <h2 class="font-headline font-bold text-2xl md:text-3xl text-on-surface tracking-tight">
+        Crear Nuevo Curso
+      </h2>
+      <p class="text-sm text-on-surface-variant mt-1">
+        Define la información base, la portada y la audiencia objetivo. En el siguiente paso podrás agregar módulos, lecciones y evaluaciones.
+      </p>
+    </div>
+
+    <!-- Indicador de pasos -->
+    <ol class="flex items-center gap-2 text-xs shrink-0 flex-wrap" aria-label="Progreso de creación">
+      <li class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary text-white font-bold shadow-xs">
+        <span class="w-4 h-4 rounded-full bg-white/25 flex items-center justify-center text-[10px]">1</span>
+        <span>Datos y audiencia</span>
+      </li>
+      <span class="material-symbols-outlined text-[16px] text-on-surface-variant/60">chevron_right</span>
+      <li class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant font-semibold">
+        <span class="w-4 h-4 rounded-full bg-surface-variant flex items-center justify-center text-[10px]">2</span>
+        <span>Módulos y evaluaciones</span>
+      </li>
+    </ol>
+  </div>
+
+  <!-- Formulario principal -->
+  <form
+    method="POST"
+    action="{% url 'panel_crear_curso' %}"
+    enctype="multipart/form-data"
+    class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start"
+  >
+    {% csrf_token %}
+
+    <!-- Columna principal (8 cols) -->
+    <div class="lg:col-span-8 flex flex-col gap-6 min-w-0">
+      <!-- Tarjeta 1: Información General -->
+      <section class="bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border border-surface-variant shadow-xs flex flex-col gap-5">
+        <div class="flex items-center gap-2.5 border-b border-surface-variant pb-3.5">
+          <span class="w-8 h-8 rounded-lg bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px]">edit_note</span>
+          </span>
+          <div>
+            <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface leading-tight">
+              Información General
+            </h3>
+            <p class="text-xs text-on-surface-variant">
+              Los datos que verán los colaboradores en el catálogo y en su panel de inicio.
+            </p>
+          </div>
+        </div>
+
+        <div>
+          <label for="id_titulo" class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Título del curso <span class="text-red-600">*</span>
+          </label>
+          <input
+            id="id_titulo"
+            type="text"
+            name="titulo"
+            required
+            maxlength="250"
+            value="{{ form_data.titulo }}"
+            placeholder="ej. Protocolo de Seguridad en Terreno"
+            class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-4 py-2.5 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors"
+          />
+        </div>
+
+        <div>
+          <label for="id_descripcion" class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+            Descripción
+          </label>
+          <textarea
+            id="id_descripcion"
+            name="descripcion"
+            rows="4"
+            placeholder="Describe los objetivos de aprendizaje, a quién va dirigido y los resultados esperados..."
+            class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-4 py-3 text-sm text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15 resize-y transition-colors"
+          >{{ form_data.descripcion }}</textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="id_tiempo_estimado" class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+              Duración estimada (min)
+            </label>
+            <div class="relative">
+              <span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">schedule</span>
+              <input
+                id="id_tiempo_estimado"
+                type="number"
+                name="tiempo_estimado_minutos"
+                min="0"
+                value="{{ form_data.tiempo_estimado_minutos }}"
+                class="w-full bg-surface-container-low border border-surface-variant rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+              />
+            </div>
+            <p class="text-[11px] text-on-surface-variant mt-1">
+              Tiempo aproximado para completar todas las lecciones y evaluaciones.
+            </p>
+          </div>
+
+          <div>
+            <label for="id_estado" class="block text-xs font-bold text-on-surface uppercase tracking-wider mb-1.5">
+              Estado inicial
+            </label>
+            <select
+              id="id_estado"
+              name="estado"
+              class="w-full bg-surface-container-low border border-surface-variant rounded-xl px-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+            >
+              {% for codigo, etiqueta in estados_iniciales %}
+                <option value="{{ codigo }}" {% if form_data.estado == codigo %}selected{% endif %}>{{ etiqueta }}</option>
+              {% endfor %}
+            </select>
+            <p class="text-[11px] text-on-surface-variant mt-1">
+              Recomendado: iniciar en <strong>Borrador</strong> mientras cargas el contenido.
+            </p>
+          </div>
+        </div>
+
+        <label class="flex items-start gap-3 p-4 rounded-xl bg-surface-container-low border border-surface-variant hover:border-primary/40 cursor-pointer transition-colors">
+          <input
+            type="checkbox"
+            name="es_obligatorio"
+            {% if form_data.es_obligatorio %}checked{% endif %}
+            class="mt-0.5 rounded text-primary focus:ring-primary w-4 h-4 shrink-0"
+          />
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-bold text-on-surface">
+              Es un curso de inducción obligatoria
+            </span>
+            <span class="text-xs text-on-surface-variant leading-relaxed">
+              Al publicarse, se asignará automáticamente a los colaboradores activos que coincidan con las unidades y países objetivo seleccionados.
+            </span>
+          </span>
+        </label>
+      </section>
+
+      <!-- Tarjeta 2: Audiencia Objetivo -->
+      <section class="bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border border-surface-variant shadow-xs flex flex-col gap-5">
+        <div class="flex items-start gap-2.5 border-b border-surface-variant pb-3.5">
+          <span class="w-8 h-8 rounded-lg bg-tertiary-fixed text-tertiary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px]">groups</span>
+          </span>
+          <div>
+            <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface leading-tight">
+              Audiencia Objetivo
+            </h3>
+            <p class="text-xs text-on-surface-variant">
+              Deja sin seleccionar si el curso aplica a <strong>todas las unidades</strong> y <strong>todos los países</strong>.
+            </p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <!-- Unidades objetivo -->
+          <div class="flex flex-col gap-2.5" data-checklist-group="unidades">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] text-primary">apartment</span>
+                Unidades objetivo
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-semibold text-on-surface-variant" data-checklist-count>Todas</span>
+                {% if unidades %}
+                  <button type="button" data-checklist-clear class="hidden text-[11px] font-bold text-primary hover:underline">
+                    Limpiar
+                  </button>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if unidades %}
+              <div class="relative">
+                <span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                <input
+                  type="text"
+                  data-checklist-filter
+                  placeholder="Filtrar unidad..."
+                  class="w-full bg-surface-container-low border border-surface-variant rounded-lg pl-9 pr-3 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div class="max-h-52 overflow-y-auto bg-surface-container-low border border-surface-variant rounded-xl p-1.5 flex flex-col gap-0.5">
+                {% for u in unidades %}
+                  <label data-checklist-item data-search-text="{{ u.nombre|lower }}" class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg text-xs font-medium text-on-surface hover:bg-surface-container cursor-pointer transition-colors">
+                    <input
+                      type="checkbox"
+                      name="unidades_objetivo"
+                      value="{{ u.id }}"
+                      {% if u.id in form_data.unidades_seleccionadas %}checked{% endif %}
+                      class="rounded text-primary focus:ring-primary shrink-0"
+                    />
+                    <span class="truncate">{{ u.nombre }}</span>
+                  </label>
+                {% endfor %}
+                <p data-checklist-empty class="hidden text-xs text-on-surface-variant text-center py-3">
+                  Sin coincidencias.
+                </p>
+              </div>
+            {% else %}
+              <p class="text-xs text-on-surface-variant bg-surface-container-low border border-dashed border-surface-variant rounded-xl p-4">
+                No hay unidades registradas aún. El curso aplicará a toda la organización.
+              </p>
+            {% endif %}
+          </div>
+
+          <!-- Países objetivo -->
+          <div class="flex flex-col gap-2.5" data-checklist-group="paises">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-xs font-bold text-on-surface uppercase tracking-wider flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[16px] text-primary">public</span>
+                Países objetivo
+              </label>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-semibold text-on-surface-variant" data-checklist-count>Todos</span>
+                {% if paises %}
+                  <button type="button" data-checklist-clear class="hidden text-[11px] font-bold text-primary hover:underline">
+                    Limpiar
+                  </button>
+                {% endif %}
+              </div>
+            </div>
+
+            {% if paises %}
+              <div class="relative">
+                <span class="material-symbols-outlined text-[16px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+                <input
+                  type="text"
+                  data-checklist-filter
+                  placeholder="Filtrar país..."
+                  class="w-full bg-surface-container-low border border-surface-variant rounded-lg pl-9 pr-3 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div class="max-h-52 overflow-y-auto bg-surface-container-low border border-surface-variant rounded-xl p-1.5 flex flex-col gap-0.5">
+                {% for p in paises %}
+                  <label data-checklist-item data-search-text="{{ p.nombre|lower }}" class="flex items-center gap-2.5 py-2 px-2.5 rounded-lg text-xs font-medium text-on-surface hover:bg-surface-container cursor-pointer transition-colors">
+                    <input
+                      type="checkbox"
+                      name="paises_objetivo"
+                      value="{{ p.id }}"
+                      {% if p.id in form_data.paises_seleccionados %}checked{% endif %}
+                      class="rounded text-primary focus:ring-primary shrink-0"
+                    />
+                    <span class="truncate">{{ p.nombre }}</span>
+                  </label>
+                {% endfor %}
+                <p data-checklist-empty class="hidden text-xs text-on-surface-variant text-center py-3">
+                  Sin coincidencias.
+                </p>
+              </div>
+            {% else %}
+              <p class="text-xs text-on-surface-variant bg-surface-container-low border border-dashed border-surface-variant rounded-xl p-4">
+                No hay países registrados aún. El curso aplicará a todas las sedes.
+              </p>
+            {% endif %}
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Columna lateral (4 cols) -->
+    <div class="lg:col-span-4 flex flex-col gap-6 lg:sticky lg:top-4">
+      <!-- Tarjeta 3: Portada del Curso -->
+      <section class="bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
+        <div class="flex items-center gap-2 border-b border-surface-variant pb-3">
+          <span class="material-symbols-outlined text-primary text-[20px]">image</span>
+          <h3 class="font-headline font-bold text-base text-on-surface">
+            Portada del Curso
+          </h3>
+        </div>
+
+        <div
+          id="portadaDropzone"
+          class="relative aspect-video w-full rounded-xl overflow-hidden bg-gradient-to-br from-primary/85 to-primary-container flex items-center justify-center border border-surface-variant cursor-pointer transition-all"
+          title="Haz clic o arrastra una imagen para previsualizarla"
+        >
+          <div id="portadaPlaceholder" class="flex flex-col items-center justify-center text-white/95 gap-1.5 p-4 text-center pointer-events-none">
+            <span class="material-symbols-outlined text-[42px]">school</span>
+            <span class="text-xs font-semibold">Portada NRC predeterminada</span>
+            <span class="text-[10px] text-white/80">Haz clic o arrastra una imagen</span>
+          </div>
+          <img id="portadaPreviewImg" src="" alt="Vista previa de la portada" class="hidden w-full h-full object-cover" />
+          <span id="portadaEstadoBadge" class="hidden absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/65 text-white backdrop-blur-xs pointer-events-none">
+            Vista previa
+          </span>
+          <button
+            type="button"
+            id="btnAmpliarPortada"
+            class="hidden absolute top-2.5 right-2.5 p-1.5 rounded-lg bg-black/65 hover:bg-black/80 text-white backdrop-blur-xs transition-colors"
+            title="Ampliar vista previa"
+            aria-label="Ampliar vista previa de portada"
+          >
+            <span class="material-symbols-outlined text-[16px] block">zoom_in</span>
+          </button>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <label for="inputPortada" class="text-xs font-semibold text-on-surface-variant">
+            Imagen opcional (formato horizontal 16:9 recomendado)
+          </label>
+          <input
+            id="inputPortada"
+            type="file"
+            name="portada"
+            accept="image/*"
+            class="w-full text-xs text-on-surface-variant file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-surface-container-high file:text-on-surface hover:file:bg-surface-variant file:cursor-pointer"
+          />
+          <div id="portadaMeta" class="hidden flex items-center justify-between gap-2 bg-surface-container-low rounded-lg px-3 py-1.5 text-[11px] text-on-surface-variant">
+            <span id="portadaNombre" class="truncate font-medium"></span>
+            <button type="button" id="btnQuitarPortada" class="text-red-600 font-bold hover:underline shrink-0">
+              Quitar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tarjeta 4: Acciones y Siguiente Paso -->
+      <section class="bg-surface-container-lowest rounded-2xl p-5 sm:p-6 border border-surface-variant shadow-xs flex flex-col gap-4">
+        <div class="flex items-start gap-2.5 text-xs text-on-surface-variant bg-surface-container-low rounded-xl p-3.5 border border-surface-variant/70">
+          <span class="material-symbols-outlined text-primary text-[18px] shrink-0 mt-0.5">info</span>
+          <p class="leading-relaxed">
+            Al guardar, irás directamente al editor de estructura para añadir <strong>módulos, videos, lecturas, PDFs y evaluaciones</strong>.
+          </p>
+        </div>
+
+        <div class="flex flex-col gap-2.5">
+          <button
+            type="submit"
+            class="w-full py-3 px-4 bg-primary hover:bg-primary-container text-white rounded-xl text-sm font-bold shadow-xs transition-colors flex items-center justify-center gap-2"
+          >
+            <span class="material-symbols-outlined text-[18px]">save</span>
+            <span>Crear Curso y Configurar Módulos</span>
+          </button>
+
+          <a
+            href="{% url 'subir_recurso' %}"
+            class="w-full py-2.5 px-4 border border-surface-variant hover:bg-surface-container text-on-surface-variant rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+          >
+            Cancelar y volver
+          </a>
+        </div>
+      </section>
+    </div>
+  </form>
+
+  <!-- Modal de vista previa ampliada de portada -->
+  <div id="modalPortadaPreview" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Vista previa ampliada de portada">
+    <div class="relative max-w-4xl w-full flex flex-col items-center gap-3">
+      <button type="button" id="btnCerrarModalPortada" class="self-end p-2 rounded-full bg-white/15 hover:bg-white/25 text-white transition-colors" aria-label="Cerrar vista previa">
+        <span class="material-symbols-outlined text-[24px] block">close</span>
+      </button>
+      <img id="modalPortadaImg" src="" alt="Portada ampliada" class="max-h-[80vh] max-w-full rounded-2xl shadow-2xl object-contain bg-black" />
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  (function () {
+    // Vista previa de portada antes de guardar (FileReader + drag & drop + modal)
+    var dropzone = document.getElementById('portadaDropzone');
+    var input = document.getElementById('inputPortada');
+    var img = document.getElementById('portadaPreviewImg');
+    var placeholder = document.getElementById('portadaPlaceholder');
+    var badge = document.getElementById('portadaEstadoBadge');
+    var btnAmpliar = document.getElementById('btnAmpliarPortada');
+    var meta = document.getElementById('portadaMeta');
+    var nombre = document.getElementById('portadaNombre');
+    var btnQuitar = document.getElementById('btnQuitarPortada');
+    var modal = document.getElementById('modalPortadaPreview');
+    var modalImg = document.getElementById('modalPortadaImg');
+    var btnCerrarModal = document.getElementById('btnCerrarModalPortada');
+
+    function formatSize(bytes) {
+      if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function resetPortada() {
+      if (input) input.value = '';
+      if (img) {
+        img.src = '';
+        img.classList.add('hidden');
+      }
+      if (placeholder) placeholder.classList.remove('hidden');
+      if (badge) badge.classList.add('hidden');
+      if (btnAmpliar) btnAmpliar.classList.add('hidden');
+      if (meta) meta.classList.add('hidden');
+      if (nombre) nombre.textContent = '';
+    }
+
+    function previsualizarArchivo(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        resetPortada();
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        if (img) {
+          img.src = ev.target.result;
+          img.classList.remove('hidden');
+        }
+        if (placeholder) placeholder.classList.add('hidden');
+        if (badge) badge.classList.remove('hidden');
+        if (btnAmpliar) btnAmpliar.classList.remove('hidden');
+        if (nombre) nombre.textContent = file.name + ' (' + formatSize(file.size) + ')';
+        if (meta) meta.classList.remove('hidden');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    if (input) {
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        if (!file) {
+          resetPortada();
+          return;
+        }
+        previsualizarArchivo(file);
+      });
+    }
+
+    if (dropzone && input) {
+      dropzone.addEventListener('click', function (ev) {
+        if (ev.target.closest('#btnAmpliarPortada')) return;
+        input.click();
+      });
+      dropzone.addEventListener('dragover', function (ev) {
+        ev.preventDefault();
+        dropzone.classList.add('ring-2', 'ring-primary', 'border-primary');
+      });
+      dropzone.addEventListener('dragleave', function () {
+        dropzone.classList.remove('ring-2', 'ring-primary', 'border-primary');
+      });
+      dropzone.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        dropzone.classList.remove('ring-2', 'ring-primary', 'border-primary');
+        var file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        if (!file || !file.type || !file.type.startsWith('image/')) return;
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(file);
+          input.files = dt.files;
+        } catch (err) {}
+        previsualizarArchivo(file);
+      });
+    }
+
+    if (btnQuitar) {
+      btnQuitar.addEventListener('click', resetPortada);
+    }
+
+    function cerrarModal() {
+      if (modal) modal.classList.add('hidden');
+    }
+
+    if (btnAmpliar && modal && modalImg && img) {
+      btnAmpliar.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!img.src || img.classList.contains('hidden')) return;
+        modalImg.src = img.src;
+        modal.classList.remove('hidden');
+      });
+    }
+    if (btnCerrarModal) btnCerrarModal.addEventListener('click', cerrarModal);
+    if (modal) {
+      modal.addEventListener('click', function (ev) {
+        if (ev.target === modal) cerrarModal();
+      });
+    }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') cerrarModal();
+    });
+
+    // Buscador local y contador dinámico para listas de unidades y países
+    document.querySelectorAll('[data-checklist-group]').forEach(function (group) {
+      var tipo = group.getAttribute('data-checklist-group');
+      var etiquetaTodas = tipo === 'paises' ? 'Todos' : 'Todas';
+      var filterInput = group.querySelector('[data-checklist-filter]');
+      var countEl = group.querySelector('[data-checklist-count]');
+      var clearBtn = group.querySelector('[data-checklist-clear]');
+      var emptyEl = group.querySelector('[data-checklist-empty]');
+      var items = Array.from(group.querySelectorAll('[data-checklist-item]'));
+      var checkboxes = Array.from(group.querySelectorAll('input[type="checkbox"]'));
+
+      function actualizarContador() {
+        var marcados = checkboxes.filter(function (cb) { return cb.checked; }).length;
+        if (countEl) {
+          countEl.textContent = marcados === 0
+            ? etiquetaTodas
+            : marcados + ' seleccionada' + (marcados === 1 ? '' : 's');
+          countEl.classList.toggle('text-primary', marcados > 0);
+          countEl.classList.toggle('text-on-surface-variant', marcados === 0);
+        }
+        if (clearBtn) {
+          clearBtn.classList.toggle('hidden', marcados === 0);
+        }
+      }
+
+      checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', actualizarContador);
+      });
+
+      if (clearBtn) {
+        clearBtn.addEventListener('click', function () {
+          checkboxes.forEach(function (cb) { cb.checked = false; });
+          actualizarContador();
+        });
+      }
+
+      if (filterInput) {
+        filterInput.addEventListener('input', function () {
+          var term = filterInput.value.trim().toLowerCase();
+          var visibles = 0;
+          items.forEach(function (item) {
+            var texto = item.getAttribute('data-search-text') || '';
+            var mostrar = !term || texto.indexOf(term) !== -1;
+            item.classList.toggle('hidden', !mostrar);
+            if (mostrar) visibles++;
+          });
+          if (emptyEl) {
+            emptyEl.classList.toggle('hidden', visibles > 0);
+          }
+        });
+      }
+
+      actualizarContador();
+    });
+  })();
+</script>
+{% endblock %}

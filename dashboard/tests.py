@@ -311,6 +311,178 @@ class PanelCursosModulosTests(TestCase):
         self.assertEqual(resp_list.status_code, 200)
         self.assertContains(resp_list, "Inducción Logística")
 
+    def test_pagina_separada_crear_curso_validacion_y_listado_sin_form_inline(self):
+        Curso.objects.create(
+            titulo="Curso Obligatorio Filtro",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        Curso.objects.create(
+            titulo="Curso Optativo Filtro",
+            estado=Curso.Estado.BORRADOR,
+            es_obligatorio=False,
+        )
+
+        # Empleado bloqueado en la nueva ruta
+        self.client.force_login(self.empleado)
+        self.assertEqual(
+            self.client.get(reverse("panel_crear_curso")).status_code, 403
+        )
+
+        # Instructor ve gestión sin formulario inline de creación y con enlace dedicado
+        self.client.force_login(self.instructor)
+        resp_gestion = self.client.get(reverse("subir_recurso"))
+        self.assertEqual(resp_gestion.status_code, 200)
+        self.assertContains(resp_gestion, reverse("panel_crear_curso"))
+        self.assertNotContains(
+            resp_gestion, '<input type="hidden" name="action" value="crear_curso"'
+        )
+
+        # Filtro por tipo: obligatorios / optativos
+        resp_obl = self.client.get(reverse("subir_recurso"), {"tipo": "obligatorios"})
+        self.assertContains(resp_obl, "Curso Obligatorio Filtro")
+        self.assertNotContains(resp_obl, "Curso Optativo Filtro")
+
+        resp_opt = self.client.get(reverse("subir_recurso"), {"tipo": "optativos"})
+        self.assertContains(resp_opt, "Curso Optativo Filtro")
+        self.assertNotContains(resp_opt, "Curso Obligatorio Filtro")
+
+        # GET de la página de creación
+        resp_get = self.client.get(reverse("panel_crear_curso"))
+        self.assertEqual(resp_get.status_code, 200)
+        self.assertContains(resp_get, "Crear Nuevo Curso")
+
+        # POST con título vacío preserva datos y muestra error
+        resp_err = self.client.post(
+            reverse("panel_crear_curso"),
+            {
+                "titulo": "   ",
+                "descripcion": "Descripción conservada",
+                "tiempo_estimado_minutos": "45",
+                "estado": Curso.Estado.PUBLICADO,
+                "es_obligatorio": "on",
+                "unidades_objetivo": [str(self.unidad.id)],
+            },
+        )
+        self.assertEqual(resp_err.status_code, 200)
+        self.assertFalse(
+            Curso.objects.filter(descripcion="Descripción conservada").exists()
+        )
+        self.assertContains(resp_err, "El título del curso es obligatorio.")
+        self.assertContains(resp_err, "Descripción conservada")
+
+        # POST válido crea curso con audiencia y redirige a su editor de estructura
+        resp_ok = self.client.post(
+            reverse("panel_crear_curso"),
+            {
+                "titulo": "Seguridad en Terreno",
+                "descripcion": "Protocolo operativo",
+                "tiempo_estimado_minutos": "60",
+                "estado": Curso.Estado.BORRADOR,
+                "es_obligatorio": "on",
+                "unidades_objetivo": [str(self.unidad.id)],
+                "paises_objetivo": [str(self.pais.id)],
+            },
+        )
+        curso_nuevo = Curso.objects.get(titulo="Seguridad en Terreno")
+        self.assertRedirects(
+            resp_ok, reverse("panel_curso_detalle", args=[curso_nuevo.id])
+        )
+        self.assertEqual(curso_nuevo.tiempo_estimado_minutos, 60)
+        self.assertTrue(curso_nuevo.es_obligatorio)
+        self.assertIn(self.unidad, curso_nuevo.unidades_objetivo.all())
+        self.assertIn(self.pais, curso_nuevo.paises_objetivo.all())
+
+    def test_portada_preview_limpiar_y_acordeon_modulos_exclusivo(self):
+        self.client.force_login(self.instructor)
+        gif_1x1 = (
+            b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00"
+            b"\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00"
+            b"\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_media:
+            with override_settings(MEDIA_ROOT=tmp_media):
+                portada_file = SimpleUploadedFile(
+                    "portada_test.gif", gif_1x1, content_type="image/gif"
+                )
+                resp_crear = self.client.post(
+                    reverse("panel_crear_curso"),
+                    {
+                        "titulo": "Curso Con Portada",
+                        "descripcion": "Desc portada",
+                        "tiempo_estimado_minutos": "20",
+                        "estado": Curso.Estado.BORRADOR,
+                        "portada": portada_file,
+                    },
+                )
+                curso = Curso.objects.get(titulo="Curso Con Portada")
+                self.assertRedirects(
+                    resp_crear, reverse("panel_curso_detalle", args=[curso.id])
+                )
+                self.assertTrue(bool(curso.portada))
+
+                resp_det = self.client.get(
+                    reverse("panel_curso_detalle", args=[curso.id])
+                )
+                self.assertEqual(resp_det.status_code, 200)
+                self.assertContains(resp_det, 'id="portadaPreviewImg"')
+                self.assertContains(resp_det, curso.portada.url)
+                self.assertContains(resp_det, 'name="limpiar_portada"')
+
+                self.client.post(
+                    reverse("panel_curso_detalle", args=[curso.id]),
+                    {
+                        "action": "actualizar_curso",
+                        "titulo": curso.titulo,
+                        "descripcion": curso.descripcion,
+                        "tiempo_estimado_minutos": "20",
+                        "estado": Curso.Estado.BORRADOR,
+                        "limpiar_portada": "on",
+                    },
+                )
+                curso.refresh_from_db()
+                self.assertFalse(bool(curso.portada))
+
+        # Crear dos módulos y verificar redirect con ?modulo=<id> y acordeón exclusivo
+        self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "crear_modulo", "titulo": "Mod Uno"},
+        )
+        m1 = Modulo.objects.get(curso=curso, titulo="Mod Uno")
+
+        resp_m2 = self.client.post(
+            reverse("panel_curso_detalle", args=[curso.id]),
+            {"action": "crear_modulo", "titulo": "Mod Dos"},
+        )
+        m2 = Modulo.objects.get(curso=curso, titulo="Mod Dos")
+        url_det = reverse("panel_curso_detalle", args=[curso.id])
+        self.assertRedirects(resp_m2, f"{url_det}?modulo={m2.id}")
+
+        # Sin ?modulo= ambos módulos aparecen colapsados
+        resp_cerrados = self.client.get(url_det)
+        self.assertEqual(resp_cerrados.status_code, 200)
+        html_cerrados = resp_cerrados.content.decode("utf-8")
+        self.assertNotIn('data-abierto="true"', html_cerrados)
+        self.assertIn(f'aria-controls="modulo-body-{m1.id}"', html_cerrados)
+        self.assertIn(f'aria-controls="modulo-body-{m2.id}"', html_cerrados)
+
+        # Con ?modulo=<m2.id> solo m2 aparece desplegado y m1 permanece colapsado
+        resp_abierto = self.client.get(url_det, {"modulo": m2.id})
+        self.assertEqual(resp_abierto.status_code, 200)
+        html_abierto = resp_abierto.content.decode("utf-8")
+        self.assertIn(f'id="modulo-card-{m2.id}"', html_abierto)
+        self.assertEqual(html_abierto.count('data-abierto="true"'), 1)
+        self.assertEqual(html_abierto.count('data-abierto="false"'), 1)
+        self.assertIn(
+            f'aria-expanded="true"\n                  aria-controls="modulo-body-{m2.id}"',
+            html_abierto,
+        )
+        self.assertIn(
+            f'aria-expanded="false"\n                  aria-controls="modulo-body-{m1.id}"',
+            html_abierto,
+        )
+
 
 class PanelLeccionesPolimorficasTests(TestCase):
     def setUp(self):
@@ -1460,6 +1632,7 @@ class SeguridadYOptimizacionSQLTests(TestCase):
             reverse("quizzes:presentar_examen", args=[ex.id]),
             reverse("reportes_admin"),
             reverse("subir_recurso"),
+            reverse("panel_crear_curso"),
             reverse("panel_curso_detalle", args=[curso.id]),
             reverse("panel_editar_leccion", args=[lec.id]),
             reverse("panel_editar_examen", args=[ex.id]),
@@ -1473,6 +1646,7 @@ class SeguridadYOptimizacionSQLTests(TestCase):
         rutas_admin_o_instructor = [
             reverse("reportes_admin"),
             reverse("subir_recurso"),
+            reverse("panel_crear_curso"),
             reverse("panel_curso_detalle", args=[curso.id]),
             reverse("panel_editar_leccion", args=[lec.id]),
             reverse("panel_editar_examen", args=[ex.id]),
@@ -1552,6 +1726,7 @@ class PanelAdminPlantillasRenderTests(TestCase):
     def test_pantallas_panel_renderizan_200(self):
         urls = [
             reverse("subir_recurso"),
+            reverse("panel_crear_curso"),
             reverse("panel_curso_detalle", args=[self.curso.id]),
             reverse("panel_editar_leccion", args=[self.leccion.id]),
             reverse("panel_editar_examen", args=[self.examen.id]),

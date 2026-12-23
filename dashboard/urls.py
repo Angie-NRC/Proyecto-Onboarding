@@ -21,6 +21,11 @@ urlpatterns = [
     path("panel/contenido/", views.subir_recurso_view, name="subir_recurso"),
     path("panel/cursos/", views.subir_recurso_view, name="gestion_cursos"),
     path(
+        "panel/cursos/nuevo/",
+        views.panel_crear_curso_view,
+        name="panel_crear_curso",
+    ),
+    path(
         "panel/cursos/<int:curso_id>/",
         views.panel_curso_detalle_view,
         name="panel_curso_detalle",
