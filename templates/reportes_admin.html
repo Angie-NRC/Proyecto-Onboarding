@@ -15,51 +15,12 @@
       </p>
     </div>
 
-    <a href="?unidad={{ filtro_unidad|default:'' }}&pais={{ filtro_pais|default:'' }}&estado={{ filtro_estado }}&export=csv"
+    <a href="?{% if query_actual %}{{ query_actual }}&amp;{% endif %}export=csv"
        class="bg-primary-container text-white font-semibold text-xs px-4 py-2.5 rounded-lg flex items-center gap-1.5 hover:bg-primary transition-colors shadow-sm w-fit">
       <span class="material-symbols-outlined text-[16px]">download</span>
       <span>Exportar CSV</span>
     </a>
   </div>
-
-  <!-- Filtros -->
-  <form method="GET" action="{% url 'reportes_admin' %}" class="bg-white p-4 rounded-2xl border border-surface-variant shadow-xs grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
-    <div>
-      <label class="block text-[11px] font-bold uppercase text-secondary mb-1">Unidad</label>
-      <select name="unidad" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
-        <option value="">Todas las unidades</option>
-        {% for u in unidades %}
-          <option value="{{ u.id }}" {% if filtro_unidad == u.id %}selected{% endif %}>{{ u.nombre }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div>
-      <label class="block text-[11px] font-bold uppercase text-secondary mb-1">País</label>
-      <select name="pais" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
-        <option value="">Todos los países</option>
-        {% for p in paises %}
-          <option value="{{ p.id }}" {% if filtro_pais == p.id %}selected{% endif %}>{{ p.nombre }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div>
-      <label class="block text-[11px] font-bold uppercase text-secondary mb-1">Estado</label>
-      <select name="estado" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
-        <option value="">Todos los estados</option>
-        {% for val, label in estados %}
-          <option value="{{ val }}" {% if filtro_estado == val %}selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-    </div>
-    <div class="flex gap-2">
-      <button type="submit" class="flex-1 bg-primary text-white text-xs font-bold py-2 px-4 rounded-lg hover:bg-primary-container transition-colors">
-        Aplicar
-      </button>
-      <a href="{% url 'reportes_admin' %}" class="px-3 py-2 border border-surface-variant rounded-lg text-xs font-semibold text-secondary hover:bg-surface-container">
-        Limpiar
-      </a>
-    </div>
-  </form>
 
   <!-- KPIs -->
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -98,18 +59,31 @@
     </div>
   </div>
 
-  <!-- Cumplimiento por Unidad & Rendimiento por Curso -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <div class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
-      <div class="p-5 border-b border-surface-variant">
-        <h3 class="font-headline font-bold text-lg text-on-surface">Cumplimiento por Unidad</h3>
-      </div>
-      <div class="p-5 flex flex-col gap-4">
+  <!-- Cumplimiento por Unidad & Rendimiento por Curso (Desplegables) -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    <details id="panelCumplimientoUnidad" class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden group">
+      <summary class="list-none cursor-pointer select-none p-5 flex items-center justify-between gap-3 hover:bg-surface-container-low/60 transition-colors">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-lg bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px]">apartment</span>
+          </span>
+          <div class="min-w-0">
+            <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface leading-tight truncate">
+              Cumplimiento por Unidad
+            </h3>
+            <p class="text-[11px] text-secondary font-medium">
+              {{ resumen_unidades|length }} unidad(es) con asignaciones
+            </p>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-[20px] text-on-surface-variant transition-transform duration-200 group-open:rotate-180 shrink-0">expand_more</span>
+      </summary>
+      <div class="p-5 border-t border-surface-variant flex flex-col gap-4 max-h-96 overflow-y-auto">
         {% for item in resumen_unidades %}
           <div>
-            <div class="flex justify-between text-xs mb-1">
-              <span class="font-bold text-on-surface">{{ item.nombre }}</span>
-              <span class="text-secondary">{{ item.completadas }}/{{ item.total }} ({{ item.tasa }}%) · {{ item.vencidas }} vencidas</span>
+            <div class="flex justify-between gap-2 text-xs mb-1">
+              <span class="font-bold text-on-surface truncate">{{ item.nombre }}</span>
+              <span class="text-secondary shrink-0">{{ item.completadas }}/{{ item.total }} ({{ item.tasa }}%) · {{ item.vencidas }} vencidas</span>
             </div>
             <div class="w-full h-2 bg-surface-variant rounded-full overflow-hidden">
               <div class="h-full bg-primary-container rounded-full" style="width: {{ item.tasa }}%;"></div>
@@ -119,20 +93,34 @@
           <p class="text-xs text-secondary">No hay asignaciones registradas con los filtros actuales.</p>
         {% endfor %}
       </div>
-    </div>
+    </details>
 
-    <div class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
-      <div class="p-5 border-b border-surface-variant">
-        <h3 class="font-headline font-bold text-lg text-on-surface">Rendimiento por Curso</h3>
-      </div>
-      <div class="overflow-x-auto text-xs">
+    <details id="panelRendimientoCurso" class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden group">
+      <summary class="list-none cursor-pointer select-none p-5 flex items-center justify-between gap-3 hover:bg-surface-container-low/60 transition-colors">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-lg bg-tertiary-fixed text-tertiary flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px]">school</span>
+          </span>
+          <div class="min-w-0">
+            <h3 class="font-headline font-bold text-base sm:text-lg text-on-surface leading-tight truncate">
+              Rendimiento por Curso
+            </h3>
+            <p class="text-[11px] text-secondary font-medium">
+              {{ rendimiento_cursos|length }} curso(s) activo(s) o en borrador
+            </p>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-[20px] text-on-surface-variant transition-transform duration-200 group-open:rotate-180 shrink-0">expand_more</span>
+      </summary>
+      <div class="border-t border-surface-variant overflow-x-auto max-h-96 overflow-y-auto text-xs">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="bg-surface-container-low text-secondary uppercase font-semibold">
               <th class="py-3 px-4">Curso</th>
-              <th class="py-3 px-4">Asignados</th>
-              <th class="py-3 px-4">Completados</th>
-              <th class="py-3 px-4">Promedio</th>
+              <th class="py-3 px-3">Asignados</th>
+              <th class="py-3 px-3">Completados</th>
+              <th class="py-3 px-3">Vencidos</th>
+              <th class="py-3 px-3">Promedio</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-surface-variant">
@@ -141,17 +129,18 @@
                 <td class="py-3 px-4 font-bold">
                   <a href="{% url 'courses:curso_detalle' rc.curso.id %}" class="hover:text-primary">{{ rc.curso.titulo }}</a>
                 </td>
-                <td class="py-3 px-4">{{ rc.inscritos }}</td>
-                <td class="py-3 px-4">{{ rc.completados }}</td>
-                <td class="py-3 px-4 font-semibold">{% if rc.promedio is not None %}{{ rc.promedio }}/100{% else %}-{% endif %}</td>
+                <td class="py-3 px-3">{{ rc.inscritos }}</td>
+                <td class="py-3 px-3">{{ rc.completados }}</td>
+                <td class="py-3 px-3 {% if rc.vencidos > 0 %}text-red-700 font-semibold{% else %}text-secondary{% endif %}">{{ rc.vencidos }}</td>
+                <td class="py-3 px-3 font-semibold">{% if rc.promedio is not None %}{{ rc.promedio }}/100{% else %}-{% endif %}</td>
               </tr>
             {% empty %}
-              <tr><td colspan="4" class="py-4 px-4 text-secondary">Sin cursos registrados.</td></tr>
+              <tr><td colspan="5" class="py-4 px-4 text-secondary">Sin cursos registrados.</td></tr>
             {% endfor %}
           </tbody>
         </table>
       </div>
-    </div>
+    </details>
   </div>
 
   <!-- Asignación Manual de Curso -->
@@ -210,10 +199,120 @@
   </section>
 
   <!-- Detalle de Asignaciones -->
-  <div class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
-    <div class="p-5 border-b border-surface-variant flex justify-between items-center">
-      <h3 class="font-headline font-bold text-lg text-on-surface">Detalle de Asignaciones (máx. 50)</h3>
+  <div id="detalle-asignaciones" class="bg-white rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
+    <div class="p-5 border-b border-surface-variant flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h3 class="font-headline font-bold text-lg text-on-surface">Detalle de Asignaciones</h3>
+        <p class="text-xs text-secondary mt-0.5">
+          Mostrando <strong class="text-on-surface">{{ asignaciones_detalle|length }}</strong> de <strong class="text-on-surface">{{ total_asignaciones_detalle }}</strong> asignación(es){% if total_asignaciones_detalle > 50 %} (máx. 50 en pantalla){% endif %}{% if hay_filtros_detalle %} · <span class="text-primary font-semibold">filtros de tabla activos</span>{% endif %}
+        </p>
+      </div>
+      <a
+        href="?{% if query_actual %}{{ query_actual }}&amp;{% endif %}export=csv&amp;scope=detalle"
+        class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 border border-surface-variant rounded-lg text-xs font-bold text-on-surface hover:bg-surface-container transition-colors w-fit shrink-0"
+      >
+        <span class="material-symbols-outlined text-[16px]">download</span>
+        <span>Exportar tabla CSV</span>
+      </a>
     </div>
+
+    <!-- Filtros específicos del Detalle de Asignaciones -->
+    <form method="GET" action="{% url 'reportes_admin' %}#detalle-asignaciones" class="p-4 sm:px-5 bg-surface-container-low/60 border-b border-surface-variant flex flex-col gap-3">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-end">
+        <div class="lg:col-span-3">
+          <label for="id_q_asig" class="block text-[10px] font-bold uppercase tracking-wider text-secondary mb-1">Buscar</label>
+          <div class="relative">
+            <span class="material-symbols-outlined text-[16px] text-secondary absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+            <input
+              id="id_q_asig"
+              type="text"
+              name="q_asig"
+              value="{{ filtro_q_asig }}"
+              placeholder="Colaborador, usuario, correo o curso..."
+              class="w-full bg-white border border-surface-variant rounded-lg pl-8 pr-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+            />
+          </div>
+        </div>
+
+        <div class="lg:col-span-3">
+          <label for="id_curso_asig" class="block text-[10px] font-bold uppercase tracking-wider text-secondary mb-1">Curso</label>
+          <select id="id_curso_asig" name="curso_asig" class="w-full bg-white border border-surface-variant rounded-lg px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:border-primary">
+            <option value="">Todos los cursos</option>
+            {% for c in cursos_filtro %}
+              <option value="{{ c.id }}" {% if filtro_curso_asig == c.id %}selected{% endif %}>{{ c.titulo }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <label for="id_unidad_asig" class="block text-[10px] font-bold uppercase tracking-wider text-secondary mb-1">Unidad</label>
+          <select id="id_unidad_asig" name="unidad_asig" class="w-full bg-white border border-surface-variant rounded-lg px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:border-primary">
+            <option value="">Todas las unidades</option>
+            <option value="sin_unidad" {% if filtro_unidad_asig == 'sin_unidad' %}selected{% endif %}>Sin unidad</option>
+            {% for u in unidades %}
+              <option value="{{ u.id }}" {% if filtro_unidad_asig == u.id %}selected{% endif %}>{{ u.nombre }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <label for="id_estado_asig" class="block text-[10px] font-bold uppercase tracking-wider text-secondary mb-1">Estado</label>
+          <select id="id_estado_asig" name="estado_asig" class="w-full bg-white border border-surface-variant rounded-lg px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:border-primary">
+            <option value="">Todos los estados</option>
+            {% for val, label in estados %}
+              <option value="{{ val }}" {% if filtro_estado_asig == val %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="lg:col-span-2">
+          <label for="id_plazo_asig" class="block text-[10px] font-bold uppercase tracking-wider text-secondary mb-1">Plazo</label>
+          <select id="id_plazo_asig" name="plazo_asig" class="w-full bg-white border border-surface-variant rounded-lg px-2.5 py-2 text-xs text-on-surface focus:outline-none focus:border-primary">
+            <option value="">Todos los plazos</option>
+            <option value="vencidos" {% if filtro_plazo_asig == 'vencidos' %}selected{% endif %}>Vencidos</option>
+            <option value="por_vencer" {% if filtro_plazo_asig == 'por_vencer' %}selected{% endif %}>Por vencer (≤ 7 días)</option>
+            <option value="en_plazo" {% if filtro_plazo_asig == 'en_plazo' %}selected{% endif %}>En plazo (&gt; 7 días)</option>
+            <option value="sin_fecha" {% if filtro_plazo_asig == 'sin_fecha' %}selected{% endif %}>Sin fecha límite</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <label for="id_pais_asig" class="text-[10px] font-bold uppercase tracking-wider text-secondary shrink-0">País:</label>
+            <select id="id_pais_asig" name="pais_asig" class="bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary">
+              <option value="">Todos los países</option>
+              <option value="sin_pais" {% if filtro_pais_asig == 'sin_pais' %}selected{% endif %}>Sin país</option>
+              {% for p in paises %}
+                <option value="{{ p.id }}" {% if filtro_pais_asig == p.id %}selected{% endif %}>{{ p.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="id_tipo_asig" class="text-[10px] font-bold uppercase tracking-wider text-secondary shrink-0">Tipo de curso:</label>
+            <select id="id_tipo_asig" name="tipo_asig" class="bg-white border border-surface-variant rounded-lg px-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary">
+              <option value="">Todos los tipos</option>
+              <option value="obligatorios" {% if filtro_tipo_asig == 'obligatorios' %}selected{% endif %}>Solo obligatorios</option>
+              <option value="optativos" {% if filtro_tipo_asig == 'optativos' %}selected{% endif %}>Solo optativos</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="submit" class="px-4 py-2 bg-primary hover:bg-primary-container text-white rounded-lg text-xs font-bold transition-colors inline-flex items-center gap-1.5">
+            <span class="material-symbols-outlined text-[16px]">filter_list</span>
+            Filtrar tabla
+          </button>
+          {% if hay_filtros_detalle %}
+            <a href="{% url 'reportes_admin' %}#detalle-asignaciones" class="px-3.5 py-2 border border-surface-variant bg-white rounded-lg text-xs font-semibold text-secondary hover:bg-surface-container transition-colors">
+              Limpiar filtros
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </form>
+
     <div class="overflow-x-auto text-xs">
       <table class="w-full text-left border-collapse">
         <thead>
@@ -229,13 +328,21 @@
         <tbody class="divide-y divide-surface-variant">
           {% for asign in asignaciones_detalle %}
             <tr class="hover:bg-gray-50">
-              <td class="py-3 px-4 font-bold">{{ asign.usuario.get_full_name|default:asign.usuario.username }}</td>
+              <td class="py-3 px-4">
+                <div class="font-bold text-on-surface">{{ asign.usuario.get_full_name|default:asign.usuario.username }}</div>
+                <div class="text-[11px] text-secondary">{{ asign.usuario.username }}{% if asign.usuario.email %} · {{ asign.usuario.email }}{% endif %}</div>
+              </td>
               <td class="py-3 px-4 text-secondary">
                 {{ asign.usuario.unidad.nombre|default:"Sin unidad" }} · {{ asign.usuario.pais.nombre|default:"Sin país" }}
               </td>
-              <td class="py-3 px-4">{{ asign.curso.titulo }}</td>
+              <td class="py-3 px-4">
+                <div class="font-medium text-on-surface">{{ asign.curso.titulo }}</div>
+                <span class="inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full {% if asign.curso.es_obligatorio %}bg-primary-fixed text-primary{% else %}bg-surface-container text-on-surface-variant{% endif %}">
+                  {% if asign.curso.es_obligatorio %}Obligatorio{% else %}Optativo{% endif %}
+                </span>
+              </td>
               <td class="py-3 px-4 text-secondary">
-                <form method="POST" action="{% url 'reportes_admin' %}" class="flex items-center gap-1.5">
+                <form method="POST" action="{% url 'reportes_admin' %}{% if query_actual %}?{{ query_actual }}{% endif %}" class="flex items-center gap-1.5">
                   {% csrf_token %}
                   <input type="hidden" name="action" value="actualizar_fecha_limite" />
                   <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
@@ -252,7 +359,7 @@
               </td>
               <td class="py-3 px-4">
                 <div class="flex flex-wrap items-center gap-1">
-                  <form method="POST" action="{% url 'reportes_admin' %}">
+                  <form method="POST" action="{% url 'reportes_admin' %}{% if query_actual %}?{{ query_actual }}{% endif %}">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="liberar_intentos" />
                     <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
@@ -260,7 +367,7 @@
                       Liberar intentos
                     </button>
                   </form>
-                  <form method="POST" action="{% url 'reportes_admin' %}">
+                  <form method="POST" action="{% url 'reportes_admin' %}{% if query_actual %}?{{ query_actual }}{% endif %}">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="reiniciar_asignacion" />
                     <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />
@@ -268,7 +375,7 @@
                       Reiniciar
                     </button>
                   </form>
-                  <form method="POST" action="{% url 'reportes_admin' %}">
+                  <form method="POST" action="{% url 'reportes_admin' %}{% if query_actual %}?{{ query_actual }}{% endif %}">
                     {% csrf_token %}
                     <input type="hidden" name="action" value="eliminar_asignacion" />
                     <input type="hidden" name="asignacion_id" value="{{ asign.id }}" />

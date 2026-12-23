@@ -1,6 +1,7 @@
 import csv
 import json
 from datetime import date
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -406,11 +407,39 @@ def reportes_admin_view(request):
                     request, f"Asignación de «{nombre_c}» para {nombre_u} eliminada."
                 )
 
+        params_post = {
+            k: (request.GET.get(k) or "").strip()
+            for k in (
+                "unidad",
+                "pais",
+                "estado",
+                "q_asig",
+                "curso_asig",
+                "unidad_asig",
+                "pais_asig",
+                "estado_asig",
+                "tipo_asig",
+                "plazo_asig",
+            )
+            if (request.GET.get(k) or "").strip()
+        }
+        if params_post:
+            return redirect(
+                f"{reverse('reportes_admin')}?{urlencode(params_post)}#detalle-asignaciones"
+            )
         return redirect("reportes_admin")
 
     unidad_id = (request.GET.get("unidad") or "").strip()
     pais_id = (request.GET.get("pais") or "").strip()
     estado = (request.GET.get("estado") or "").strip()
+
+    q_asig = (request.GET.get("q_asig") or "").strip()
+    curso_asig = (request.GET.get("curso_asig") or "").strip()
+    unidad_asig = (request.GET.get("unidad_asig") or "").strip()
+    pais_asig = (request.GET.get("pais_asig") or "").strip()
+    estado_asig = (request.GET.get("estado_asig") or "").strip()
+    tipo_asig = (request.GET.get("tipo_asig") or "").strip().lower()
+    plazo_asig = (request.GET.get("plazo_asig") or "").strip().lower()
 
     asignaciones_qs = AsignacionCurso.objects.select_related(
         "usuario", "usuario__unidad", "usuario__pais", "curso"
@@ -424,8 +453,97 @@ def reportes_admin_view(request):
         asignaciones_qs = asignaciones_qs.filter(estado=estado)
 
     asignaciones_lista = list(asignaciones_qs)
+    hoy = timezone.localdate()
+
+    estado_asig_valido = estado_asig if estado_asig in AsignacionCurso.Estado.values else ""
+    tipo_asig_valido = tipo_asig if tipo_asig in ("obligatorios", "optativos") else ""
+    plazo_asig_valido = (
+        plazo_asig
+        if plazo_asig in ("vencidos", "por_vencer", "en_plazo", "sin_fecha")
+        else ""
+    )
+
+    detalle_filtradas = asignaciones_lista
+    if q_asig:
+        q_lower = q_asig.lower()
+        detalle_filtradas = [
+            a
+            for a in detalle_filtradas
+            if q_lower in (a.usuario.get_full_name() or "").lower()
+            or q_lower in (a.usuario.username or "").lower()
+            or q_lower in (a.usuario.email or "").lower()
+            or q_lower in (a.curso.titulo or "").lower()
+        ]
+    if curso_asig.isdigit():
+        cid_filtro = int(curso_asig)
+        detalle_filtradas = [a for a in detalle_filtradas if a.curso_id == cid_filtro]
+    if unidad_asig == "sin_unidad":
+        detalle_filtradas = [a for a in detalle_filtradas if a.usuario.unidad_id is None]
+    elif unidad_asig.isdigit():
+        uid_filtro = int(unidad_asig)
+        detalle_filtradas = [
+            a for a in detalle_filtradas if a.usuario.unidad_id == uid_filtro
+        ]
+    if pais_asig == "sin_pais":
+        detalle_filtradas = [a for a in detalle_filtradas if a.usuario.pais_id is None]
+    elif pais_asig.isdigit():
+        pid_filtro = int(pais_asig)
+        detalle_filtradas = [
+            a for a in detalle_filtradas if a.usuario.pais_id == pid_filtro
+        ]
+    if estado_asig_valido:
+        detalle_filtradas = [a for a in detalle_filtradas if a.estado == estado_asig_valido]
+    if tipo_asig_valido == "obligatorios":
+        detalle_filtradas = [a for a in detalle_filtradas if a.curso.es_obligatorio]
+    elif tipo_asig_valido == "optativos":
+        detalle_filtradas = [a for a in detalle_filtradas if not a.curso.es_obligatorio]
+    if plazo_asig_valido == "vencidos":
+        detalle_filtradas = [
+            a
+            for a in detalle_filtradas
+            if a.estado != AsignacionCurso.Estado.COMPLETADO
+            and (
+                a.estado == AsignacionCurso.Estado.VENCIDO
+                or (a.fecha_limite is not None and a.fecha_limite < hoy)
+            )
+        ]
+    elif plazo_asig_valido == "por_vencer":
+        detalle_filtradas = [
+            a
+            for a in detalle_filtradas
+            if a.estado != AsignacionCurso.Estado.COMPLETADO
+            and a.fecha_limite is not None
+            and 0 <= (a.fecha_limite - hoy).days <= 7
+        ]
+    elif plazo_asig_valido == "en_plazo":
+        detalle_filtradas = [
+            a
+            for a in detalle_filtradas
+            if a.estado != AsignacionCurso.Estado.COMPLETADO
+            and a.fecha_limite is not None
+            and (a.fecha_limite - hoy).days > 7
+        ]
+    elif plazo_asig_valido == "sin_fecha":
+        detalle_filtradas = [a for a in detalle_filtradas if a.fecha_limite is None]
+
+    hay_filtros_detalle = bool(
+        q_asig
+        or curso_asig.isdigit()
+        or unidad_asig == "sin_unidad"
+        or unidad_asig.isdigit()
+        or pais_asig == "sin_pais"
+        or pais_asig.isdigit()
+        or estado_asig_valido
+        or tipo_asig_valido
+        or plazo_asig_valido
+    )
 
     if request.GET.get("export") == "csv":
+        filas_csv = (
+            detalle_filtradas
+            if request.GET.get("scope") == "detalle" or hay_filtros_detalle
+            else asignaciones_lista
+        )
         response = HttpResponse(content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = (
             'attachment; filename="reporte_cumplimiento_onboarding.csv"'
@@ -445,7 +563,7 @@ def reportes_admin_view(request):
                 "Fecha Límite",
             ]
         )
-        for asign in asignaciones_lista:
+        for asign in filas_csv:
             writer.writerow(
                 [
                     asign.usuario.username,
@@ -537,8 +655,11 @@ def reportes_admin_view(request):
         )
         resumen_unidades.append(bucket)
 
+    cursos_no_archivados = list(
+        Curso.objects.exclude(estado=Curso.Estado.ARCHIVADO).order_by("titulo")
+    )
     rendimiento_cursos = []
-    for curso in Curso.objects.exclude(estado=Curso.Estado.ARCHIVADO).order_by("titulo"):
+    for curso in cursos_no_archivados:
         asigns_curso = asigns_por_curso.get(curso.id, [])
         comp_c = sum(
             1 for a in asigns_curso if a.estado == AsignacionCurso.Estado.COMPLETADO
@@ -558,6 +679,44 @@ def reportes_admin_view(request):
             }
         )
 
+    filtros_globales_dict = {
+        k: v
+        for k, v in (
+            ("unidad", unidad_id if unidad_id.isdigit() else ""),
+            ("pais", pais_id if pais_id.isdigit() else ""),
+            ("estado", estado if estado in AsignacionCurso.Estado.values else ""),
+        )
+        if v
+    }
+    filtros_todos_dict = {
+        **filtros_globales_dict,
+        **{
+            k: v
+            for k, v in (
+                ("q_asig", q_asig),
+                ("curso_asig", curso_asig if curso_asig.isdigit() else ""),
+                (
+                    "unidad_asig",
+                    unidad_asig
+                    if (unidad_asig.isdigit() or unidad_asig == "sin_unidad")
+                    else "",
+                ),
+                (
+                    "pais_asig",
+                    pais_asig
+                    if (pais_asig.isdigit() or pais_asig == "sin_pais")
+                    else "",
+                ),
+                ("estado_asig", estado_asig_valido),
+                ("tipo_asig", tipo_asig_valido),
+                ("plazo_asig", plazo_asig_valido),
+            )
+            if v
+        },
+    }
+    query_global = urlencode(filtros_globales_dict)
+    query_actual = urlencode(filtros_todos_dict)
+
     return render(
         request,
         "reportes_admin.html",
@@ -572,17 +731,37 @@ def reportes_admin_view(request):
             "horas_totales": horas_totales,
             "resumen_unidades": resumen_unidades,
             "rendimiento_cursos": rendimiento_cursos,
-            "asignaciones_detalle": asignaciones_lista[:50],
+            "asignaciones_detalle": detalle_filtradas[:50],
+            "total_asignaciones_detalle": len(detalle_filtradas),
             "unidades": list(Unidad.objects.order_by("nombre")),
             "paises": list(Pais.objects.order_by("nombre")),
             "estados": AsignacionCurso.Estado.choices,
             "usuarios_asignables": usuarios_asignables,
-            "cursos_publicados": list(
-                Curso.objects.filter(estado=Curso.Estado.PUBLICADO).order_by("titulo")
-            ),
+            "cursos_filtro": cursos_no_archivados,
+            "cursos_publicados": [
+                c for c in cursos_no_archivados if c.estado == Curso.Estado.PUBLICADO
+            ],
             "filtro_unidad": int(unidad_id) if unidad_id.isdigit() else None,
             "filtro_pais": int(pais_id) if pais_id.isdigit() else None,
             "filtro_estado": estado,
+            "filtro_q_asig": q_asig,
+            "filtro_curso_asig": int(curso_asig) if curso_asig.isdigit() else None,
+            "filtro_unidad_asig": (
+                int(unidad_asig)
+                if unidad_asig.isdigit()
+                else ("sin_unidad" if unidad_asig == "sin_unidad" else None)
+            ),
+            "filtro_pais_asig": (
+                int(pais_asig)
+                if pais_asig.isdigit()
+                else ("sin_pais" if pais_asig == "sin_pais" else None)
+            ),
+            "filtro_estado_asig": estado_asig_valido,
+            "filtro_tipo_asig": tipo_asig_valido,
+            "filtro_plazo_asig": plazo_asig_valido,
+            "hay_filtros_detalle": hay_filtros_detalle,
+            "query_actual": query_actual,
+            "query_global": query_global,
         },
     )
 

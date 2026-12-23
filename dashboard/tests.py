@@ -119,6 +119,112 @@ class DashboardViewsTests(TestCase):
         self.assertIn("text/csv", resp_csv["Content-Type"])
         self.assertIn("colab_dash", resp_csv.content.decode("utf-8"))
 
+    def test_reportes_desplegables_y_filtros_detalle_asignaciones(self):
+        curso_opt = Curso.objects.create(
+            titulo="Excel Intermedio",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=False,
+        )
+        emp_sin_unidad = CustomUser.objects.create_user(
+            username="carlos.sinunidad",
+            first_name="Carlos",
+            last_name="Mora",
+            email="carlos@nrc.no",
+            password="Password123!",
+            rol=CustomUser.Rol.EMPLEADO,
+        )
+        hoy = timezone.localdate()
+
+        # Asignación obligatoria vencida (empleado con unidad ICT)
+        AsignacionCurso.objects.update_or_create(
+            usuario=self.empleado,
+            curso=self.curso_obl,
+            defaults={
+                "fecha_limite": hoy - timedelta(days=2),
+                "estado": AsignacionCurso.Estado.VENCIDO,
+            },
+        )
+        # Asignación optativa por vencer (empleado sin unidad)
+        AsignacionCurso.objects.create(
+            usuario=emp_sin_unidad,
+            curso=curso_opt,
+            fecha_limite=hoy + timedelta(days=3),
+            estado=AsignacionCurso.Estado.EN_PROCESO,
+        )
+        # Asignación obligatoria completada (empleado sin unidad)
+        AsignacionCurso.objects.update_or_create(
+            usuario=emp_sin_unidad,
+            curso=self.curso_obl,
+            defaults={
+                "fecha_limite": hoy + timedelta(days=20),
+                "estado": AsignacionCurso.Estado.COMPLETADO,
+            },
+        )
+
+        self.client.force_login(self.admin)
+
+        # Desplegables colapsados por defecto y sin formulario de filtros superior
+        resp_base = self.client.get(reverse("reportes_admin"))
+        self.assertEqual(resp_base.status_code, 200)
+        html_base = resp_base.content.decode("utf-8")
+        self.assertNotIn('<!-- Filtros -->', html_base)
+        self.assertIn('<details id="panelCumplimientoUnidad"', html_base)
+        self.assertIn('<details id="panelRendimientoCurso"', html_base)
+        self.assertNotIn('<details id="panelCumplimientoUnidad" open', html_base)
+        self.assertNotIn('<details id="panelRendimientoCurso" open', html_base)
+
+        # Filtro pais_asig
+        resp_pais = self.client.get(reverse("reportes_admin"), {"pais_asig": self.pais.id})
+        self.assertEqual(resp_pais.context["total_asignaciones_detalle"], 1)
+        self.assertEqual(resp_pais.context["asignaciones_detalle"][0].usuario, self.empleado)
+        resp_sin_pais = self.client.get(reverse("reportes_admin"), {"pais_asig": "sin_pais"})
+        self.assertEqual(resp_sin_pais.context["total_asignaciones_detalle"], 2)
+
+        # Filtro q_asig por colaborador
+        resp_q = self.client.get(reverse("reportes_admin"), {"q_asig": "carlos"})
+        self.assertEqual(resp_q.status_code, 200)
+        self.assertEqual(resp_q.context["total_asignaciones_detalle"], 2)
+
+        # Filtro curso_asig específico
+        resp_c = self.client.get(reverse("reportes_admin"), {"curso_asig": curso_opt.id})
+        self.assertEqual(resp_c.context["total_asignaciones_detalle"], 1)
+        self.assertEqual(resp_c.context["asignaciones_detalle"][0].usuario, emp_sin_unidad)
+
+        # Filtro unidad_asig="sin_unidad"
+        resp_u = self.client.get(reverse("reportes_admin"), {"unidad_asig": "sin_unidad"})
+        self.assertEqual(resp_u.context["total_asignaciones_detalle"], 2)
+
+        # Filtro tipo_asig
+        resp_opt = self.client.get(reverse("reportes_admin"), {"tipo_asig": "optativos"})
+        self.assertEqual(resp_opt.context["total_asignaciones_detalle"], 1)
+        resp_obl = self.client.get(reverse("reportes_admin"), {"tipo_asig": "obligatorios"})
+        self.assertEqual(resp_obl.context["total_asignaciones_detalle"], 2)
+
+        # Filtro plazo_asig
+        resp_pv = self.client.get(reverse("reportes_admin"), {"plazo_asig": "por_vencer"})
+        self.assertEqual(resp_pv.context["total_asignaciones_detalle"], 1)
+        self.assertEqual(resp_pv.context["asignaciones_detalle"][0].curso, curso_opt)
+        resp_venc = self.client.get(reverse("reportes_admin"), {"plazo_asig": "vencidos"})
+        self.assertEqual(resp_venc.context["total_asignaciones_detalle"], 1)
+        self.assertEqual(resp_venc.context["asignaciones_detalle"][0].usuario, self.empleado)
+
+        # Filtro estado_asig
+        resp_comp = self.client.get(
+            reverse("reportes_admin"), {"estado_asig": AsignacionCurso.Estado.COMPLETADO}
+        )
+        self.assertEqual(resp_comp.context["total_asignaciones_detalle"], 1)
+
+        # Exportación CSV filtrada
+        resp_csv = self.client.get(
+            reverse("reportes_admin"),
+            {"export": "csv", "scope": "detalle", "q_asig": "carlos", "tipo_asig": "optativos"},
+        )
+        self.assertEqual(resp_csv.status_code, 200)
+        csv_txt = resp_csv.content.decode("utf-8")
+        self.assertIn("carlos.sinunidad", csv_txt)
+        self.assertIn("Excel Intermedio", csv_txt)
+        self.assertNotIn("colab_dash", csv_txt)
+
     def test_gestion_usuarios_y_equivalencias_azure(self):
         self.client.force_login(self.instructor)
         self.assertEqual(self.client.get(reverse("gestion_usuarios")).status_code, 403)
