@@ -1,0 +1,25 @@
+# Entorno y secretos
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Django: archivos subidos y estáticos recopilados
+/media/
+/staticfiles/
+*.log
+*.sqlite3
+
+# Documentación interna
+/docs/
+
+# Editor y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
