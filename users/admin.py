@@ -34,6 +34,7 @@ class CustomUserAdmin(UserAdmin):
     )
     list_filter = ("rol", "unidad", "pais", "is_staff", "is_superuser", "is_active")
     search_fields = ("username", "email", "first_name", "last_name", "cargo", "azure_oid")
+    autocomplete_fields = ("supervisor",)
     actions = [recalcular_asignaciones_seleccionados]
     fieldsets = UserAdmin.fieldsets + (
         (
@@ -44,6 +45,8 @@ class CustomUserAdmin(UserAdmin):
                     "cargo",
                     "pais",
                     "unidad",
+                    "supervisor",
+                    "supervisor_manual",
                     "fecha_ingreso",
                     "azure_oid",
                     "avatar",

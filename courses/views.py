@@ -29,17 +29,6 @@ from quizzes.services.evaluacion import obtener_estado_examen_usuario
 from users.models import CustomUser, Unidad
 
 
-def _es_admin_o_instructor(usuario: CustomUser) -> bool:
-    return bool(
-        usuario.is_authenticated
-        and (
-            usuario.is_superuser
-            or usuario.is_staff
-            or usuario.rol in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
-        )
-    )
-
-
 def _ultimo_intento_finalizado(usuario: CustomUser, examen):
     return (
         IntentoExamen.objects.filter(
@@ -57,7 +46,7 @@ def catalogo_view(request):
     tipo = (request.GET.get("tipo") or "todos").strip().lower()
     unidad_id = (request.GET.get("unidad") or "").strip()
 
-    if _es_admin_o_instructor(request.user):
+    if request.user.es_rrhh:
         cursos_qs = Curso.objects.exclude(estado=Curso.Estado.ARCHIVADO)
     else:
         cursos_qs = Curso.objects.filter(estado=Curso.Estado.PUBLICADO)
@@ -407,7 +396,7 @@ def constancia_curso_view(request, curso_id: int):
     usuario_id_param = (request.GET.get("usuario_id") or "").strip()
 
     if usuario_id_param and usuario_id_param != str(request.user.id):
-        if not _es_admin_o_instructor(request.user):
+        if not request.user.es_rrhh:
             raise PermissionDenied(
                 "No tienes permisos para consultar la constancia de otro colaborador."
             )
@@ -417,9 +406,7 @@ def constancia_curso_view(request, curso_id: int):
     else:
         titular = request.user
 
-    if not usuario_puede_ver_curso(titular, curso) and not _es_admin_o_instructor(
-        request.user
-    ):
+    if not usuario_puede_ver_curso(titular, curso) and not request.user.es_rrhh:
         raise PermissionDenied("No tienes permisos para acceder a este curso.")
 
     progreso = calcular_progreso_curso(titular, curso)

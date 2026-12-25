@@ -32,12 +32,7 @@ def modulo_desbloqueado(usuario: CustomUser, modulo: Modulo) -> bool:
     """Verifica si el usuario aprobó los exámenes de todos los módulos anteriores."""
     if not usuario or not getattr(usuario, "is_authenticated", False):
         return False
-    if (
-        usuario.is_superuser
-        or usuario.is_staff
-        or getattr(usuario, "rol", None)
-        in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
-    ):
+    if usuario.es_rrhh:
         return True
 
     modulos_ordenados = list(modulo.curso.modulos.order_by("orden", "id"))
@@ -50,20 +45,11 @@ def modulo_desbloqueado(usuario: CustomUser, modulo: Modulo) -> bool:
     return True
 
 
-def _es_privilegiado(usuario: CustomUser) -> bool:
-    return bool(
-        usuario.is_superuser
-        or usuario.is_staff
-        or getattr(usuario, "rol", None)
-        in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
-    )
-
-
 def usuario_inscrito(usuario: CustomUser, curso: Curso) -> bool:
-    """True si el usuario tiene asignación/inscripción al curso (admin/instructor exentos)."""
+    """True si el usuario tiene asignación/inscripción al curso (RRHH exento)."""
     if not usuario or not getattr(usuario, "is_authenticated", False):
         return False
-    if _es_privilegiado(usuario):
+    if usuario.es_rrhh:
         return True
     return AsignacionCurso.objects.filter(usuario=usuario, curso=curso).exists()
 
@@ -79,7 +65,7 @@ def _lecciones_pendientes_ids(usuario: CustomUser, lecciones_ids: list[int]) -> 
 
 def lecciones_previas_completas(usuario: CustomUser, leccion: Leccion) -> bool:
     """True si todas las lecciones anteriores del curso (orden de módulo y lección) están completas."""
-    if _es_privilegiado(usuario):
+    if usuario.es_rrhh:
         return True
     previas: list[int] = []
     for mod in leccion.modulo.curso.modulos.order_by("orden", "id"):
@@ -92,7 +78,7 @@ def lecciones_previas_completas(usuario: CustomUser, leccion: Leccion) -> bool:
 
 def lecciones_requeridas_examen_completas(usuario: CustomUser, examen: Examen) -> bool:
     """Examen de módulo: lecciones del módulo y anteriores. Examen de curso: todas."""
-    if _es_privilegiado(usuario):
+    if usuario.es_rrhh:
         return True
     ids: list[int] = []
     if examen.modulo_id is not None:

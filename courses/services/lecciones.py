@@ -17,12 +17,7 @@ def usuario_puede_ver_curso(usuario: Any, curso: Curso) -> bool:
     """Valida si el usuario tiene permiso para visualizar el contenido del curso."""
     if not usuario or not getattr(usuario, "is_authenticated", False):
         return False
-    if (
-        usuario.is_superuser
-        or usuario.is_staff
-        or getattr(usuario, "rol", None)
-        in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
-    ):
+    if usuario.es_rrhh:
         return True
     return curso.estado == Curso.Estado.PUBLICADO
 

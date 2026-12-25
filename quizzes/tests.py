@@ -346,6 +346,7 @@ class QuizzesViewsTests(TestCase):
     def test_cuestionario_con_limite_muestra_reloj(self):
         self.examen.tiempo_limite_minutos = 10
         self.examen.save()
+        AsignacionCurso.objects.create(usuario=self.usuario, curso=self.curso)
         self.client.force_login(self.usuario)
         resp = self.client.get(
             reverse("quizzes:presentar_examen", args=[self.examen.id])
@@ -358,6 +359,7 @@ class QuizzesViewsTests(TestCase):
         self.assertContains(resp, f'data-segundos="{segundos}"')
 
     def test_cuestionario_sin_limite_no_muestra_reloj(self):
+        AsignacionCurso.objects.create(usuario=self.usuario, curso=self.curso)
         self.client.force_login(self.usuario)
         resp = self.client.get(
             reverse("quizzes:presentar_examen", args=[self.examen.id])
@@ -368,6 +370,16 @@ class QuizzesViewsTests(TestCase):
 
     def test_presentar_examen_resultados_y_permisos(self):
         self.client.force_login(self.usuario)
+
+        # Sin inscripción no se puede presentar el examen
+        resp_sin = self.client.get(
+            reverse("quizzes:presentar_examen", args=[self.examen.id])
+        )
+        self.assertRedirects(
+            resp_sin, reverse("courses:curso_detalle", args=[self.curso.id])
+        )
+        self.assertFalse(IntentoExamen.objects.filter(usuario=self.usuario).exists())
+        AsignacionCurso.objects.create(usuario=self.usuario, curso=self.curso)
 
         # GET inicia intento 1
         resp_get = self.client.get(

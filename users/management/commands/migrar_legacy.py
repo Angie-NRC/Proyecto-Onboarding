@@ -32,12 +32,12 @@ def _map_rol(texto_rol, is_superuser, is_staff):
     if texto_rol:
         normalizado = texto_rol.strip().lower()
         if normalizado == "admin":
-            return CustomUser.Rol.ADMIN
+            return CustomUser.Rol.RRHH
         if normalizado == "instructor":
-            return CustomUser.Rol.INSTRUCTOR
+            return CustomUser.Rol.SUPERVISOR
         return CustomUser.Rol.EMPLEADO
     if is_superuser or is_staff:
-        return CustomUser.Rol.ADMIN
+        return CustomUser.Rol.RRHH
     return CustomUser.Rol.EMPLEADO
 
 

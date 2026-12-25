@@ -21,7 +21,6 @@ from quizzes.services.evaluacion import (
     obtener_curso_de_examen,
     obtener_estado_examen_usuario,
 )
-from users.models import CustomUser
 
 
 @login_required
@@ -138,12 +137,7 @@ def resultado_intento_view(request, intento_id: int):
     )
 
     es_dueno = intento.usuario_id == request.user.id
-    es_admin_o_inst = (
-        request.user.is_superuser
-        or request.user.is_staff
-        or request.user.rol in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
-    )
-    if not (es_dueno or es_admin_o_inst):
+    if not (es_dueno or request.user.es_rrhh):
         raise PermissionDenied(
             "No tienes permisos para consultar los resultados de otro colaborador."
         )

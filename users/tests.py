@@ -1,3 +1,4 @@
+from importlib import import_module
 from io import StringIO
 from pathlib import Path
 import sqlite3
@@ -5,17 +6,21 @@ import tempfile
 
 from unittest.mock import MagicMock, patch
 
+from django.apps import apps as django_apps
 from django.contrib.auth.hashers import make_password
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.urls import reverse
+import requests
 
 from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLeccion
 from quizzes.models import Examen, IntentoExamen, OpcionRespuesta, Pregunta
 from users.models import CustomUser, MapeoPaisAzure, MapeoUnidadAzure, Pais, Unidad
 from users.services.microsoft_auth import (
     MicrosoftAuthError,
+    _scopes_graph,
     generar_url_autorizacion,
     intercambiar_codigo_por_token,
     obtener_perfil_graph,
@@ -33,7 +38,7 @@ class CustomUserModelTests(TestCase):
             username="admin",
             email="compartido@nrc.no",
             password="Password123!",
-            rol=CustomUser.Rol.ADMIN,
+            rol=CustomUser.Rol.RRHH,
             pais=self.pais,
             unidad=self.unidad,
         )
@@ -305,8 +310,8 @@ class MigrarLegacyCommandTests(TestCase):
 
             user_lower = CustomUser.objects.get(username="admin")
             user_upper = CustomUser.objects.get(username="ADMIN")
-            self.assertEqual(user_lower.rol, CustomUser.Rol.INSTRUCTOR)
-            self.assertEqual(user_upper.rol, CustomUser.Rol.ADMIN)
+            self.assertEqual(user_lower.rol, CustomUser.Rol.SUPERVISOR)
+            self.assertEqual(user_upper.rol, CustomUser.Rol.RRHH)
             self.assertEqual(user_lower.password, password_hash)
             self.assertTrue(user_lower.check_password("ClaveSecreta123!"))
             self.assertIsNone(user_lower.last_login)
@@ -475,6 +480,83 @@ class MicrosoftAuthServiceTests(TestCase):
         self.assertTrue(
             AsignacionCurso.objects.filter(usuario=user2, curso=self.curso_rrhh).exists()
         )
+
+
+class RolesYSupervisorTests(TestCase):
+    def setUp(self):
+        self.jefe = CustomUser.objects.create_user(
+            username="jefe@nrc.no", rol=CustomUser.Rol.SUPERVISOR, azure_oid="oid-jefe"
+        )
+
+    def _perfil(self, **extra):
+        return {"id": "oid-emp", "userPrincipalName": "emp@nrc.no", **extra}
+
+    def test_migracion_traspasa_roles_en_ambos_sentidos(self):
+        migracion = import_module("users.migrations.0002_roles_supervisor_rrhh")
+        a = CustomUser.objects.create_user(username="a", rol="ADMIN")
+        i = CustomUser.objects.create_user(username="i", rol="INSTRUCTOR")
+        e = CustomUser.objects.create_user(username="e")
+        migracion.aplicar(django_apps, None)
+        for u, rol in ((a, "RRHH"), (i, "SUPERVISOR"), (e, "EMPLEADO")):
+            u.refresh_from_db()
+            self.assertEqual(u.rol, rol)
+        migracion.revertir(django_apps, None)
+        a.refresh_from_db()
+        i.refresh_from_db()
+        self.assertEqual((a.rol, i.rol), ("ADMIN", "INSTRUCTOR"))
+
+    def test_microsoft_asigna_actualiza_y_quita_supervisor(self):
+        user, _ = sincronizar_usuario_microsoft(self._perfil(manager={"id": "oid-jefe"}))
+        self.assertEqual(user.supervisor, self.jefe)
+        # Sin lectura del jefe se conserva el actual
+        user, _ = sincronizar_usuario_microsoft(self._perfil())
+        self.assertEqual(user.supervisor, self.jefe)
+        # Microsoft informa que ya no tiene jefe
+        user, _ = sincronizar_usuario_microsoft(self._perfil(manager=None))
+        self.assertIsNone(user.supervisor)
+
+    def test_microsoft_no_reemplaza_supervisor_asignado_por_rrhh(self):
+        user, _ = sincronizar_usuario_microsoft(self._perfil())
+        otro = CustomUser.objects.create_user(username="otro", rol=CustomUser.Rol.SUPERVISOR)
+        user.supervisor, user.supervisor_manual = otro, True
+        user.save()
+        user, _ = sincronizar_usuario_microsoft(self._perfil(manager={"id": "oid-jefe"}))
+        self.assertEqual(user.supervisor, otro)
+        # Si se elimina la cuenta del supervisor manual, vuelve a mandar Microsoft
+        otro.delete()
+        user, _ = sincronizar_usuario_microsoft(self._perfil(manager={"id": "oid-jefe"}))
+        self.assertEqual((user.supervisor, user.supervisor_manual), (self.jefe, False))
+
+    def test_jefe_sin_cuenta_o_uno_mismo_no_se_asigna(self):
+        for oid in ("oid-desconocido", "oid-emp"):
+            user, _ = sincronizar_usuario_microsoft(self._perfil(manager={"id": oid}))
+            self.assertIsNone(user.supervisor)
+        user.supervisor = user
+        with self.assertRaises(ValidationError):
+            user.clean()
+
+    @patch("users.services.microsoft_auth.requests.get")
+    def test_lectura_del_jefe_en_graph(self, mock_get):
+        def resp(codigo, datos=None):
+            r = MagicMock(status_code=codigo)
+            r.json.return_value = datos
+            return r
+
+        # Apagado por defecto: una sola consulta y solo el permiso básico
+        mock_get.side_effect = [resp(200, self._perfil())]
+        self.assertNotIn("manager", obtener_perfil_graph("t"))
+        self.assertEqual(_scopes_graph(), ["User.Read"])
+
+        with override_settings(AZURE_SYNC_SUPERVISOR=True):
+            self.assertIn("User.Read.All", _scopes_graph())
+            mock_get.side_effect = [resp(200, self._perfil()), resp(200, {"id": "oid-jefe"})]
+            self.assertEqual(obtener_perfil_graph("t")["manager"]["id"], "oid-jefe")
+            mock_get.side_effect = [resp(200, self._perfil()), resp(404)]
+            self.assertIsNone(obtener_perfil_graph("t")["manager"])
+            # Un fallo al leer el jefe no impide el ingreso
+            for fallo in (resp(403), requests.ConnectionError("red")):
+                mock_get.side_effect = [resp(200, self._perfil()), fallo]
+                self.assertNotIn("manager", obtener_perfil_graph("t"))
 
 
 class AuthViewsTests(TestCase):

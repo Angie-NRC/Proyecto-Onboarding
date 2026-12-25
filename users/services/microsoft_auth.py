@@ -15,7 +15,10 @@ GRAPH_SELECT_FIELDS = (
     "id,displayName,givenName,surname,mail,userPrincipalName,"
     "jobTitle,department,country,officeLocation"
 )
+GRAPH_MANAGER_URL = f"{GRAPH_ME_URL}/manager"
 GRAPH_SCOPES = ["User.Read"]
+# Leer el jefe exige este permiso, con consentimiento del administrador del tenant.
+GRAPH_SCOPE_MANAGER = "User.Read.All"
 
 MOCK_PROFILES: dict[str, dict[str, Any]] = {
     "empleado": {
@@ -29,24 +32,25 @@ MOCK_PROFILES: dict[str, dict[str, Any]] = {
         "department": "ICT",
         "country": "Colombia",
         "officeLocation": "Bogota",
+        "manager": {"id": "mock-oid-supervisor-002"},
         "_mock_rol": CustomUser.Rol.EMPLEADO,
         "_etiqueta": "Empleado (Laura Gómez — ICT / Colombia)",
     },
-    "instructor": {
-        "id": "mock-oid-instructor-002",
+    "supervisor": {
+        "id": "mock-oid-supervisor-002",
         "displayName": "Carlos Méndez",
         "givenName": "Carlos",
         "surname": "Méndez",
         "mail": "carlos.mendez@nrc.no",
         "userPrincipalName": "carlos.mendez@nrc.no",
-        "jobTitle": "Coordinador de Formación",
-        "department": "RRHH",
+        "jobTitle": "Coordinador de Programas",
+        "department": "ICT",
         "country": "Colombia",
         "officeLocation": "Medellin",
-        "_mock_rol": CustomUser.Rol.INSTRUCTOR,
-        "_etiqueta": "Instructor (Carlos Méndez — RRHH)",
+        "_mock_rol": CustomUser.Rol.SUPERVISOR,
+        "_etiqueta": "Supervisor (Carlos Méndez — ICT)",
     },
-    "admin": {
+    "rrhh": {
         "id": "mock-oid-admin-003",
         "displayName": "Administrador Corporativo",
         "givenName": "Admin",
@@ -57,8 +61,8 @@ MOCK_PROFILES: dict[str, dict[str, Any]] = {
         "department": "ICT",
         "country": "Colombia",
         "officeLocation": "Bogota",
-        "_mock_rol": CustomUser.Rol.ADMIN,
-        "_etiqueta": "Administrador (Admin Corporativo)",
+        "_mock_rol": CustomUser.Rol.RRHH,
+        "_etiqueta": "RRHH (Admin Corporativo)",
     },
 }
 
@@ -74,6 +78,12 @@ def esta_configurado_microsoft() -> bool:
         and settings.AZURE_CLIENT_SECRET
         and settings.AZURE_TENANT_ID
     )
+
+
+def _scopes_graph() -> list[str]:
+    if settings.AZURE_SYNC_SUPERVISOR:
+        return [*GRAPH_SCOPES, GRAPH_SCOPE_MANAGER]
+    return list(GRAPH_SCOPES)
 
 
 def construir_app_msal() -> msal.ConfidentialClientApplication:
@@ -95,7 +105,7 @@ def generar_url_autorizacion(state: str, redirect_uri: str | None = None) -> str
     app = construir_app_msal()
     destino = redirect_uri or settings.AZURE_REDIRECT_URI
     return app.get_authorization_request_url(
-        scopes=GRAPH_SCOPES,
+        scopes=_scopes_graph(),
         state=state,
         redirect_uri=destino,
     )
@@ -111,7 +121,7 @@ def intercambiar_codigo_por_token(
     destino = redirect_uri or settings.AZURE_REDIRECT_URI
     resultado = app.acquire_token_by_authorization_code(
         code=code,
-        scopes=GRAPH_SCOPES,
+        scopes=_scopes_graph(),
         redirect_uri=destino,
     )
     if not isinstance(resultado, dict) or "access_token" not in resultado:
@@ -157,7 +167,48 @@ def obtener_perfil_graph(access_token: str) -> dict[str, Any]:
 
     if not isinstance(datos, dict):
         raise MicrosoftAuthError("Formato inesperado del perfil de Microsoft Graph.")
+    if settings.AZURE_SYNC_SUPERVISOR:
+        _agregar_manager_graph(access_token, datos)
     return datos
+
+
+def _agregar_manager_graph(access_token: str, datos: dict[str, Any]) -> None:
+    """Agrega datos["manager"] (None si no tiene). Un fallo aquí no impide el ingreso."""
+    try:
+        respuesta = requests.get(
+            GRAPH_MANAGER_URL,
+            headers={"Authorization": f"Bearer {access_token}"},
+            params={"$select": "id,mail,userPrincipalName"},
+            timeout=10,
+        )
+        if respuesta.status_code == 404:
+            datos["manager"] = None
+        elif respuesta.status_code == 200:
+            manager = respuesta.json()
+            if isinstance(manager, dict) and manager.get("id"):
+                datos["manager"] = manager
+        else:
+            logger.warning(
+                "No se pudo leer el jefe en Microsoft Graph: HTTP %s",
+                respuesta.status_code,
+            )
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("No se pudo leer el jefe en Microsoft Graph: %s", exc)
+
+
+def resolver_supervisor_azure(manager: dict[str, Any] | None) -> CustomUser | None:
+    """Busca en el portal la cuenta del jefe informado por Microsoft."""
+    if not manager:
+        return None
+    supervisor = CustomUser.objects.filter(azure_oid=manager.get("id")).first()
+    upn = (manager.get("userPrincipalName") or "").strip()
+    if supervisor is None and upn:
+        supervisor = CustomUser.objects.filter(
+            username__iexact=upn, azure_oid__isnull=True
+        ).first()
+    if supervisor is None:
+        logger.warning("El jefe informado por Microsoft aún no tiene cuenta en el portal.")
+    return supervisor
 
 
 def resolver_unidad_azure(texto_departamento: str | None) -> Unidad | None:
@@ -286,6 +337,14 @@ def sincronizar_usuario_microsoft(
                     country,
                     office,
                 )
+
+        # Sin la clave "manager" no hubo lectura: se conserva el supervisor actual.
+        # La marca manual solo protege si hay supervisor (su cuenta pudo eliminarse).
+        protegido = user.supervisor_manual and user.supervisor_id is not None
+        if "manager" in datos_graph and not protegido:
+            user.supervisor_manual = False
+            supervisor = resolver_supervisor_azure(datos_graph["manager"])
+            user.supervisor = supervisor if supervisor != user else None
 
         user.save()
         recalcular_asignaciones_usuario(user)

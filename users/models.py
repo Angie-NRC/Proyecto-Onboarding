@@ -1,4 +1,5 @@
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -40,9 +41,9 @@ class CustomUser(AbstractUser):
     """Modelo unificado de usuario para autenticación y perfil organizacional."""
 
     class Rol(models.TextChoices):
-        ADMIN = "ADMIN", "Administrador"
-        INSTRUCTOR = "INSTRUCTOR", "Instructor"
         EMPLEADO = "EMPLEADO", "Empleado"
+        SUPERVISOR = "SUPERVISOR", "Supervisor"
+        RRHH = "RRHH", "RRHH"
 
     cargo = models.CharField(max_length=150, blank=True, default="")
     pais = models.ForeignKey(
@@ -62,6 +63,17 @@ class CustomUser(AbstractUser):
     rol = models.CharField(
         max_length=20, choices=Rol.choices, default=Rol.EMPLEADO
     )
+    supervisor = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="empleados_a_cargo",
+    )
+    supervisor_manual = models.BooleanField(
+        default=False,
+        help_text="Asignado por RRHH: Microsoft no lo reemplaza al iniciar sesión.",
+    )
     azure_oid = models.CharField(
         max_length=128, unique=True, null=True, blank=True
     )
@@ -74,6 +86,16 @@ class CustomUser(AbstractUser):
         verbose_name = "Usuario"
         verbose_name_plural = "Usuarios"
 
+    @property
+    def es_rrhh(self) -> bool:
+        """Acceso total: cursos, asignaciones, reportes y usuarios."""
+        return bool(self.is_superuser or self.is_staff or self.rol == self.Rol.RRHH)
+
+    @property
+    def es_supervisor(self) -> bool:
+        """Puede consultar el avance de sus empleados directos."""
+        return self.rol == self.Rol.SUPERVISOR
+
     def _normalizar_azure_oid(self):
         if isinstance(self.azure_oid, str):
             limpio = self.azure_oid.strip()
@@ -82,6 +104,10 @@ class CustomUser(AbstractUser):
     def clean(self):
         super().clean()
         self._normalizar_azure_oid()
+        if self.pk and self.supervisor_id == self.pk:
+            raise ValidationError(
+                {"supervisor": "Una persona no puede ser su propio supervisor."}
+            )
 
     def save(self, *args, **kwargs):
         self._normalizar_azure_oid()

@@ -85,6 +85,7 @@ Crear el archivo `.env` (o definir las variables en el servicio que ejecute la a
 | `AZURE_TENANT_ID` | *(de Entra ID)* | ID del tenant de la empresa. |
 | `AZURE_REDIRECT_URI` | `https://onboarding.empresa.com/auth/microsoft/callback/` | Debe coincidir con el registro en Entra ID. |
 | `AZURE_MOCK_LOGIN` | `False` | Debe estar en `False` en producción. |
+| `AZURE_SYNC_SUPERVISOR` | `False` | En `True` trae el jefe desde Microsoft. Activar solo después de que el administrador del tenant apruebe el permiso delegado `User.Read.All`. |
 
 Las banderas de seguridad HTTPS (`SECURE_SSL_REDIRECT`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_HSTS_SECONDS`) se activan por defecto cuando `DEBUG=False`. Se pueden ajustar con sus variables homónimas si hiciera falta.
 

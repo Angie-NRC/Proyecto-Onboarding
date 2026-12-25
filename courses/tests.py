@@ -254,7 +254,7 @@ class LeccionesVisorServiceTests(TestCase):
             username="emp_visor", password="Password123!", rol=CustomUser.Rol.EMPLEADO
         )
         self.instructor = CustomUser.objects.create_user(
-            username="inst_visor", password="Password123!", rol=CustomUser.Rol.INSTRUCTOR
+            username="inst_visor", password="Password123!", rol=CustomUser.Rol.RRHH
         )
         self.curso_pub = Curso.objects.create(
             titulo="Curso Pub", estado=Curso.Estado.PUBLICADO
@@ -340,7 +340,7 @@ class ProgresoYDesbloqueoTests(TestCase):
             username="emp_prog", password="Password123!", rol=CustomUser.Rol.EMPLEADO
         )
         self.instructor = CustomUser.objects.create_user(
-            username="inst_prog", password="Password123!", rol=CustomUser.Rol.INSTRUCTOR
+            username="inst_prog", password="Password123!", rol=CustomUser.Rol.RRHH
         )
         self.curso = Curso.objects.create(
             titulo="Ruta Completa",
@@ -467,7 +467,7 @@ class CoursesViewsTests(TestCase):
             username="emp_cat", password="Password123!", rol=CustomUser.Rol.EMPLEADO
         )
         self.instructor = CustomUser.objects.create_user(
-            username="inst_cat", password="Password123!", rol=CustomUser.Rol.INSTRUCTOR
+            username="inst_cat", password="Password123!", rol=CustomUser.Rol.RRHH
         )
 
         self.curso_obl = Curso.objects.create(
@@ -633,6 +633,15 @@ class LeccionViewsTests(TestCase):
         self.assertContains(resp_d, "<iframe")
         self.assertContains(resp_d, "manual_seguridad.pdf")
 
+        # Sin inscripción se puede ver la lección, pero no completarla
+        resp_sin = self.client.post(
+            reverse("courses:completar_leccion", args=[self.l_video.id])
+        )
+        self.assertRedirects(
+            resp_sin, reverse("courses:curso_detalle", args=[self.curso.id])
+        )
+        AsignacionCurso.objects.create(usuario=self.empleado, curso=self.curso)
+
         # Sin avance suficiente no se puede completar (video 80%, lectura 100%)
         resp_x = self.client.post(
             reverse("courses:completar_leccion", args=[self.l_video.id])
@@ -712,7 +721,7 @@ class NavegacionYConstanciaTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_const",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.curso = Curso.objects.create(
             titulo="Inducción Humanitaria",

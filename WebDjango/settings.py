@@ -176,6 +176,10 @@ AZURE_MOCK_LOGIN = os.getenv("AZURE_MOCK_LOGIN", "False").strip().lower() in (
     "on",
 )
 
+# Trae el jefe desde Microsoft. Requiere el permiso delegado User.Read.All
+# con consentimiento del administrador del tenant; sin él fallaría el ingreso.
+AZURE_SYNC_SUPERVISOR = _env_bool("AZURE_SYNC_SUPERVISOR", default=False)
+
 # Reglas de Onboarding
 ONBOARDING_DEFAULT_DEADLINE_DAYS = int(
     os.getenv("ONBOARDING_DEFAULT_DEADLINE_DAYS", "30")
