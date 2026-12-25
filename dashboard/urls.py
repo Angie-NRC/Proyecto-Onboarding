@@ -17,6 +17,7 @@ urlpatterns = [
         RedirectView.as_view(pattern_name="perfil", permanent=True),
         name="mi_progreso_legacy",
     ),
+    path("equipo/", views.mi_equipo_view, name="mi_equipo"),
     path("panel/reportes/", views.reportes_admin_view, name="reportes_admin"),
     path("panel/contenido/", views.subir_recurso_view, name="subir_recurso"),
     path("panel/cursos/", views.subir_recurso_view, name="gestion_cursos"),

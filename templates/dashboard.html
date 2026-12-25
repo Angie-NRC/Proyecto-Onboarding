@@ -15,7 +15,7 @@
         Bienvenido de nuevo, {{ request.user.first_name|default:request.user.username }}
       </h1>
       <p class="text-base md:text-lg text-on-surface-variant font-normal">
-        Aquí tienes el resumen de tus inducciones obligatorias y tu avance actual.
+        Aquí tienes el resumen de tus inducciones obligatorias y tu avance actual en cada una.
       </p>
     </div>
     {% if total_vencidas > 0 %}

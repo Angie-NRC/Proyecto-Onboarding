@@ -87,6 +87,16 @@
           </div>
         </div>
 
+        <div>
+          <label class="block text-xs font-bold text-on-surface uppercase mb-1">Supervisor</label>
+          <select name="supervisor" class="w-full bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-sm">
+            <option value="">Sin supervisor</option>
+            {% for s in supervisores %}
+              <option value="{{ s.id }}">{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
         <button type="submit" class="w-full mt-2 bg-primary hover:bg-primary-container text-white font-headline font-bold py-2.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2">
           <span class="material-symbols-outlined text-[18px]">add_circle</span>
           <span>Crear Usuario</span>
@@ -121,7 +131,7 @@
               <tr>
                 <th class="px-4 py-3">Usuario</th>
                 <th class="px-4 py-3">Rol</th>
-                <th class="px-4 py-3">Unidad / País / Cargo</th>
+                <th class="px-4 py-3">Unidad / País / Cargo / Supervisor</th>
                 <th class="px-4 py-3">Activo</th>
                 <th class="px-4 py-3 text-right">Guardar</th>
               </tr>
@@ -162,6 +172,17 @@
                   </div>
                   <input form="edit-user-{{ u.id }}" type="text" name="cargo" value="{{ u.cargo }}" placeholder="Cargo"
                          class="w-full bg-white border border-surface-variant rounded px-2 py-1 text-xs">
+                  <select form="edit-user-{{ u.id }}" name="supervisor" aria-label="Supervisor" class="w-full bg-white border border-surface-variant rounded px-2 py-1 text-xs">
+                    <option value="">Sin supervisor</option>
+                    {% if u.supervisor and u.supervisor not in supervisores %}
+                      <option value="{{ u.supervisor_id }}" selected>{{ u.supervisor }} ({{ u.supervisor.get_rol_display }})</option>
+                    {% endif %}
+                    {% for s in supervisores %}
+                      {% if s.id != u.id %}
+                        <option value="{{ s.id }}" {% if u.supervisor_id == s.id %}selected{% endif %}>{{ s }}</option>
+                      {% endif %}
+                    {% endfor %}
+                  </select>
                 </td>
                 <td class="px-4 py-3 text-center">
                   <input form="edit-user-{{ u.id }}" type="checkbox" name="is_active" {% if u.is_active %}checked{% endif %} class="rounded text-primary">

@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Avg, Count, Q, Sum
+from django.db.models import Avg, Count, Prefetch, Q, Sum
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -55,28 +55,6 @@ _PRIORIDAD_ESTADO = {
 }
 
 
-def _es_admin_o_instructor(usuario: CustomUser) -> bool:
-    return bool(
-        usuario.is_authenticated
-        and (
-            usuario.is_superuser
-            or usuario.is_staff
-            or usuario.rol in (CustomUser.Rol.ADMIN, CustomUser.Rol.INSTRUCTOR)
-        )
-    )
-
-
-def _es_admin_estricto(usuario: CustomUser) -> bool:
-    return bool(
-        usuario.is_authenticated
-        and (
-            usuario.is_superuser
-            or usuario.is_staff
-            or usuario.rol == CustomUser.Rol.ADMIN
-        )
-    )
-
-
 def _etiqueta_alerta_asignacion(asignacion: AsignacionCurso, hoy: date) -> tuple[str, str]:
     if asignacion.estado == AsignacionCurso.Estado.COMPLETADO:
         return "Completado", "bg-green-100 text-green-800"
@@ -84,6 +62,8 @@ def _etiqueta_alerta_asignacion(asignacion: AsignacionCurso, hoy: date) -> tuple
         return "Vencido", "bg-red-100 text-red-700"
     if asignacion.fecha_limite:
         dias = (asignacion.fecha_limite - hoy).days
+        if dias < 0:
+            return "Vencido", "bg-red-100 text-red-700"
         if dias == 0:
             return "Vence hoy", "bg-amber-100 text-amber-800"
         if 0 < dias <= 5:
@@ -297,6 +277,71 @@ def mi_progreso_view(request):
     )
 
 
+@login_required
+def mi_equipo_view(request):
+    """Avance (solo lectura) de los empleados directos de quien consulta."""
+    if not (request.user.es_supervisor or request.user.es_rrhh):
+        raise PermissionDenied("Solo los supervisores pueden ver el avance de su equipo.")
+
+    hoy = timezone.localdate()
+    empleados = list(
+        request.user.empleados_a_cargo.filter(is_active=True)
+        .select_related("unidad", "pais")
+        .prefetch_related(
+            Prefetch(
+                "asignaciones_curso",
+                queryset=AsignacionCurso.objects.select_related("curso").order_by(
+                    "fecha_limite", "id"
+                ),
+            )
+        )
+        .order_by("first_name", "last_name", "username")
+    )
+    equipo = []
+    for empleado in empleados:
+        asignaciones = list(empleado.asignaciones_curso.all())
+        progresos = calcular_progreso_cursos_lote(
+            empleado, [a.curso for a in asignaciones]
+        )
+        filas = []
+        for asignacion in asignaciones:
+            alerta_texto, alerta_clase = _etiqueta_alerta_asignacion(asignacion, hoy)
+            filas.append(
+                {
+                    "asignacion": asignacion,
+                    "progreso": progresos[asignacion.curso_id],
+                    "alerta_texto": alerta_texto,
+                    "alerta_clase": alerta_clase,
+                }
+            )
+        equipo.append(
+            {
+                "empleado": empleado,
+                "filas": filas,
+                "completados": sum(1 for f in filas if f["alerta_texto"] == "Completado"),
+                "vencidos": sum(1 for f in filas if f["alerta_texto"] == "Vencido"),
+            }
+        )
+
+    return render(request, "mi_equipo.html", {"equipo": equipo})
+
+
+def _resolver_supervisor(valor: str, persona: CustomUser | None = None) -> CustomUser | None:
+    """Convierte el valor del formulario en un supervisor válido (nunca la propia persona)."""
+    if not valor.isdigit():
+        return None
+    supervisor = CustomUser.objects.filter(id=int(valor)).first()
+    if supervisor is None or (persona is not None and supervisor.id == persona.id):
+        return None
+    ya_asignado = persona is not None and persona.supervisor_id == supervisor.id
+    if ya_asignado or (
+        supervisor.is_active
+        and supervisor.rol in (CustomUser.Rol.SUPERVISOR, CustomUser.Rol.RRHH)
+    ):
+        return supervisor
+    return None
+
+
 def _parse_fecha_iso(valor: str | None) -> tuple[date | None, bool]:
     """Parsea YYYY-MM-DD devolviendo (fecha_o_none, es_valida)."""
     texto = (valor or "").strip()
@@ -311,7 +356,7 @@ def _parse_fecha_iso(valor: str | None) -> tuple[date | None, bool]:
 @login_required
 def reportes_admin_view(request):
     """Panel de métricas de cumplimiento, filtros, gestión de asignaciones y CSV."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
             "No tienes permisos para acceder a los reportes administrativos."
         )
@@ -834,7 +879,7 @@ def _guardar_datos_curso(curso: Curso, request, es_creacion: bool = False) -> No
 @login_required
 def panel_crear_curso_view(request):
     """Página dedicada para crear un nuevo curso con configuración general y audiencia."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied("No tienes permisos para crear cursos.")
 
     estados_iniciales = [
@@ -895,7 +940,7 @@ def panel_crear_curso_view(request):
 @login_required
 def subir_recurso_view(request):
     """Gestión administrativa de cursos: listado, filtros y publicación rápida."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
             "No tienes permisos para acceder a la gestión de cursos."
         )
@@ -1053,7 +1098,7 @@ def _aplicar_campos_leccion_post(leccion: Leccion, request) -> list[str]:
 @login_required
 def panel_curso_detalle_view(request, curso_id: int):
     """Editor administrativo de la estructura de un curso, módulos y lecciones."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
             "No tienes permisos para editar la estructura de cursos."
         )
@@ -1322,7 +1367,7 @@ def panel_curso_detalle_view(request, curso_id: int):
 @login_required
 def panel_editar_leccion_view(request, leccion_id: int):
     """Editor administrativo para modificar o convertir el tipo de una lección."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
             "No tienes permisos para editar lecciones."
         )
@@ -1369,7 +1414,7 @@ def panel_editar_leccion_view(request, leccion_id: int):
 @require_POST
 def panel_reordenar_estructura_view(request, curso_id: int):
     """Endpoint JSON para persistir el orden de módulos o lecciones arrastrando en UI."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
             "No tienes permisos para reordenar cursos."
         )
@@ -1511,7 +1556,7 @@ def _extraer_borrador_pregunta(
 @login_required
 def panel_editar_examen_view(request, examen_id: int):
     """Editor administrativo de exámenes, preguntas y opciones de respuesta."""
-    if not _es_admin_o_instructor(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
             "No tienes permisos para editar exámenes."
         )
@@ -1733,9 +1778,9 @@ def panel_editar_examen_view(request, examen_id: int):
 @login_required
 def gestion_usuarios_view(request):
     """Directorio administrativo de usuarios y equivalencias Azure AD (Entra ID)."""
-    if not _es_admin_estricto(request.user):
+    if not request.user.es_rrhh:
         raise PermissionDenied(
-            "Solo los administradores pueden gestionar usuarios y equivalencias."
+            "Solo RRHH puede gestionar usuarios y equivalencias."
         )
 
     if request.method == "POST":
@@ -1771,6 +1816,9 @@ def gestion_usuarios_view(request):
                     if pais_id.isdigit()
                     else None
                 )
+                supervisor = _resolver_supervisor(
+                    (request.POST.get("supervisor") or "").strip()
+                )
                 nuevo = CustomUser(
                     username=username[:150],
                     email=email,
@@ -1780,7 +1828,9 @@ def gestion_usuarios_view(request):
                     cargo=cargo,
                     unidad=unidad_obj,
                     pais=pais_obj,
-                    is_staff=(rol == CustomUser.Rol.ADMIN),
+                    is_staff=(rol == CustomUser.Rol.RRHH),
+                    supervisor=supervisor,
+                    supervisor_manual=supervisor is not None,
                 )
                 if password:
                     nuevo.set_password(password)
@@ -1803,11 +1853,11 @@ def gestion_usuarios_view(request):
             if rol not in CustomUser.Rol.values:
                 messages.error(request, "Rol inválido.")
             elif target.id == request.user.id and (
-                not is_active or rol != CustomUser.Rol.ADMIN
+                not is_active or rol != CustomUser.Rol.RRHH
             ):
                 messages.error(
                     request,
-                    "No puedes desactivar tu propia cuenta ni quitarte el rol de Administrador.",
+                    "No puedes desactivar tu propia cuenta ni quitarte el rol de RRHH.",
                 )
             else:
                 target.rol = rol
@@ -1823,8 +1873,16 @@ def gestion_usuarios_view(request):
                     else None
                 )
                 target.is_active = is_active
+                if "supervisor" in request.POST:
+                    supervisor = _resolver_supervisor(
+                        request.POST["supervisor"].strip(), target
+                    )
+                    # Solo un cambio real cuenta como manual; vacío lo devuelve a Microsoft.
+                    if supervisor != target.supervisor:
+                        target.supervisor = supervisor
+                        target.supervisor_manual = supervisor is not None
                 if not target.is_superuser:
-                    target.is_staff = rol == CustomUser.Rol.ADMIN
+                    target.is_staff = rol == CustomUser.Rol.RRHH
                 target.save()
                 recalcular_asignaciones_usuario(target)
                 messages.success(
@@ -1893,7 +1951,9 @@ def gestion_usuarios_view(request):
     filtro_rol = (request.GET.get("rol") or "").strip()
     filtro_unidad_id = (request.GET.get("unidad") or "").strip()
 
-    usuarios_qs = CustomUser.objects.select_related("unidad", "pais").order_by("username")
+    usuarios_qs = CustomUser.objects.select_related("unidad", "pais", "supervisor").order_by(
+        "username"
+    )
     if q:
         usuarios_qs = usuarios_qs.filter(
             Q(username__icontains=q)
@@ -1916,6 +1976,12 @@ def gestion_usuarios_view(request):
         {
             "usuarios_page": page_obj,
             "roles": CustomUser.Rol.choices,
+            "supervisores": list(
+                CustomUser.objects.filter(
+                    is_active=True,
+                    rol__in=(CustomUser.Rol.SUPERVISOR, CustomUser.Rol.RRHH),
+                ).order_by("first_name", "last_name", "username")
+            ),
             "unidades": list(Unidad.objects.order_by("nombre")),
             "paises": list(Pais.objects.order_by("nombre")),
             "mapeos_unidad": list(

@@ -32,12 +32,12 @@ class DashboardViewsTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_dash",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.admin = CustomUser.objects.create_user(
             username="admin_dash",
             password="Password123!",
-            rol=CustomUser.Rol.ADMIN,
+            rol=CustomUser.Rol.RRHH,
         )
         self.curso_obl = Curso.objects.create(
             titulo="Inducción Seguridad",
@@ -68,11 +68,15 @@ class DashboardViewsTests(TestCase):
         resp_dash = self.client.get(reverse("dashboard"))
         self.assertEqual(resp_dash.status_code, 200)
         self.assertContains(resp_dash, "Inducción Seguridad")
-        self.assertContains(resp_dash, "Examen Seg")
+        # El examen solo aparece como pendiente al completar las lecciones
+        self.assertNotContains(resp_dash, "Examen Seg")
 
         ProgresoLeccion.objects.create(
             usuario=self.empleado, leccion=self.leccion, completado=True
         )
+        resp_dash = self.client.get(reverse("dashboard"))
+        self.assertContains(resp_dash, "Examen Seg")
+
         IntentoExamen.objects.create(
             usuario=self.empleado,
             examen=self.examen,
@@ -226,6 +230,8 @@ class DashboardViewsTests(TestCase):
         self.assertNotIn("colab_dash", csv_txt)
 
     def test_gestion_usuarios_y_equivalencias_azure(self):
+        self.instructor.rol = CustomUser.Rol.SUPERVISOR
+        self.instructor.save()
         self.client.force_login(self.instructor)
         self.assertEqual(self.client.get(reverse("gestion_usuarios")).status_code, 403)
 
@@ -262,7 +268,7 @@ class DashboardViewsTests(TestCase):
             {
                 "action": "actualizar_usuario",
                 "usuario_id": nuevo.id,
-                "rol": CustomUser.Rol.INSTRUCTOR,
+                "rol": CustomUser.Rol.RRHH,
                 "cargo": "Líder Logístico",
                 "unidad": self.unidad.id,
                 "pais": self.pais.id,
@@ -270,7 +276,7 @@ class DashboardViewsTests(TestCase):
             },
         )
         nuevo.refresh_from_db()
-        self.assertEqual(nuevo.rol, CustomUser.Rol.INSTRUCTOR)
+        self.assertEqual(nuevo.rol, CustomUser.Rol.RRHH)
         self.assertEqual(nuevo.cargo, "Líder Logístico")
 
         # Crear y eliminar equivalencias Azure
@@ -320,7 +326,7 @@ class PanelCursosModulosTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_mod",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
 
     def test_empleado_bloqueado_en_panel_cursos_y_modulos(self):
@@ -600,7 +606,7 @@ class PanelLeccionesPolimorficasTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_lec_panel",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.curso = Curso.objects.create(
             titulo="Curso Multimedia Admin",
@@ -743,6 +749,95 @@ class PanelLeccionesPolimorficasTests(TestCase):
         self.assertFalse(Leccion.objects.filter(id=l_tmp.id).exists())
 
 
+class SupervisorEquipoTests(TestCase):
+    def setUp(self):
+        Rol = CustomUser.Rol
+        self.rrhh = CustomUser.objects.create_user(username="rrhh", rol=Rol.RRHH)
+        self.sup = CustomUser.objects.create_user(username="sup", rol=Rol.SUPERVISOR)
+        self.sup2 = CustomUser.objects.create_user(username="sup2", rol=Rol.SUPERVISOR)
+        self.emp = CustomUser.objects.create_user(
+            username="a_cargo", first_name="Marta", supervisor=self.sup
+        )
+        self.ajeno = CustomUser.objects.create_user(
+            username="ajeno", first_name="Pedro", supervisor=self.sup2
+        )
+        self.curso = Curso.objects.create(
+            titulo="Curso Equipo", estado=Curso.Estado.PUBLICADO
+        )
+        self.borrador = Curso.objects.create(titulo="Curso Borrador")
+        modulo = Modulo.objects.create(curso=self.curso, titulo="M1", orden=1)
+        self.l1, self.l2 = (
+            Leccion.objects.create(
+                modulo=modulo, titulo=f"L{n}", tipo=Leccion.Tipo.DOCUMENTO, orden=n
+            )
+            for n in (1, 2)
+        )
+        AsignacionCurso.objects.create(
+            usuario=self.emp,
+            curso=self.curso,
+            fecha_limite=timezone.localdate() - timedelta(days=1),
+        )
+        ProgresoLeccion.objects.create(usuario=self.emp, leccion=self.l1, completado=True)
+
+    def test_supervisor_ve_solo_a_sus_empleados(self):
+        self.client.force_login(self.sup)
+        resp = self.client.get(reverse("mi_equipo"))
+        self.assertContains(resp, "Marta")
+        self.assertContains(resp, "1/2 (50%)")
+        self.assertContains(resp, "Vencido")
+        self.assertNotContains(resp, "Pedro")
+        self.client.force_login(self.emp)
+        self.assertEqual(self.client.get(reverse("mi_equipo")).status_code, 403)
+
+    def test_supervisor_toma_cursos_como_empleado(self):
+        self.assertFalse(self.sup.es_rrhh)
+        self.client.force_login(self.sup)
+        inicio = self.client.get(reverse("dashboard"))
+        self.assertContains(inicio, reverse("mi_equipo"))
+        self.assertNotContains(inicio, reverse("reportes_admin"))
+        self.assertEqual(
+            self.client.get(
+                reverse("courses:curso_detalle", args=[self.borrador.id])
+            ).status_code,
+            403,
+        )
+        completar = reverse("courses:completar_leccion", args=[self.l1.id])
+        self.client.post(completar)
+        progreso = ProgresoLeccion.objects.filter(usuario=self.sup, completado=True)
+        self.assertFalse(progreso.exists())
+        AsignacionCurso.objects.create(usuario=self.sup, curso=self.curso)
+        self.client.post(completar)
+        self.assertTrue(progreso.exists())
+
+    def _guardar(self, persona, supervisor, rol=None):
+        self.client.post(
+            reverse("gestion_usuarios"),
+            {
+                "action": "actualizar_usuario",
+                "usuario_id": persona.id,
+                "rol": rol or persona.rol,
+                "supervisor": supervisor,
+                "is_active": "on",
+            },
+        )
+        persona.refresh_from_db()
+
+    def test_rrhh_asigna_supervisor(self):
+        self.client.force_login(self.rrhh)
+        # Guardar sin cambiar el supervisor no lo vuelve manual
+        self._guardar(self.emp, self.sup.id)
+        self.assertEqual((self.emp.supervisor, self.emp.supervisor_manual), (self.sup, False))
+        self._guardar(self.emp, self.sup2.id)
+        self.assertEqual((self.emp.supervisor, self.emp.supervisor_manual), (self.sup2, True))
+        self._guardar(self.emp, "")
+        self.assertEqual((self.emp.supervisor, self.emp.supervisor_manual), (None, False))
+        # Ni un empleado ni la propia persona son supervisores válidos
+        self._guardar(self.emp, self.ajeno.id)
+        self.assertIsNone(self.emp.supervisor)
+        self._guardar(self.sup, self.sup.id)
+        self.assertIsNone(self.sup.supervisor)
+
+
 class PanelExamenesPreguntasTests(TestCase):
     def setUp(self):
         self.empleado = CustomUser.objects.create_user(
@@ -753,7 +848,7 @@ class PanelExamenesPreguntasTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_quiz_panel",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.curso = Curso.objects.create(
             titulo="Curso Evaluación Admin",
@@ -899,6 +994,11 @@ class PanelExamenesPreguntasTests(TestCase):
             {"action": "cambiar_estado_curso", "estado": Curso.Estado.PUBLICADO},
         )
 
+        # Para presentar el examen hay que estar inscrito y completar las lecciones
+        AsignacionCurso.objects.create(usuario=self.empleado, curso=self.curso)
+        ProgresoLeccion.objects.create(
+            usuario=self.empleado, leccion=self.leccion, completado=True
+        )
         self.client.force_login(self.empleado)
         resp_get = self.client.get(
             reverse("quizzes:presentar_examen", args=[examen_mod.id])
@@ -968,7 +1068,7 @@ class GestionManualAsignacionesTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_asig",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.curso = Curso.objects.create(
             titulo="Curso Seguridad Manual",
@@ -1100,7 +1200,7 @@ class CourseBuilderDuplicadoYReordenamientoTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_builder",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.curso = Curso.objects.create(
             titulo="Ruta Completa",
@@ -1429,7 +1529,7 @@ class ViajeCompletoAdministradorE2ETests(TestCase):
         self.admin = CustomUser.objects.create_user(
             username="admin_e2e",
             password="Password123!",
-            rol=CustomUser.Rol.ADMIN,
+            rol=CustomUser.Rol.RRHH,
             is_staff=True,
         )
         self.empleado = CustomUser.objects.create_user(
@@ -1639,12 +1739,12 @@ class SeguridadYOptimizacionSQLTests(TestCase):
         self.instructor = CustomUser.objects.create_user(
             username="inst_sec",
             password="Password123!",
-            rol=CustomUser.Rol.INSTRUCTOR,
+            rol=CustomUser.Rol.RRHH,
         )
         self.admin = CustomUser.objects.create_user(
             username="admin_sec",
             password="Password123!",
-            rol=CustomUser.Rol.ADMIN,
+            rol=CustomUser.Rol.RRHH,
             is_staff=True,
         )
 
@@ -1749,16 +1849,17 @@ class SeguridadYOptimizacionSQLTests(TestCase):
             self.assertEqual(resp.status_code, 302)
             self.assertIn(reverse("users:login"), resp["Location"])
 
-        rutas_admin_o_instructor = [
+        rutas_rrhh = [
             reverse("reportes_admin"),
             reverse("subir_recurso"),
             reverse("panel_crear_curso"),
             reverse("panel_curso_detalle", args=[curso.id]),
             reverse("panel_editar_leccion", args=[lec.id]),
             reverse("panel_editar_examen", args=[ex.id]),
+            reverse("gestion_usuarios"),
         ]
         self.client.force_login(self.empleado)
-        for url in rutas_admin_o_instructor + [reverse("gestion_usuarios")]:
+        for url in rutas_rrhh:
             self.assertEqual(self.client.get(url).status_code, 403)
         self.assertEqual(
             self.client.post(
@@ -1769,10 +1870,16 @@ class SeguridadYOptimizacionSQLTests(TestCase):
             403,
         )
 
+        supervisor = CustomUser.objects.create_user(
+            username="sup_rutas", rol=CustomUser.Rol.SUPERVISOR
+        )
+        self.client.force_login(supervisor)
+        for url in rutas_rrhh:
+            self.assertEqual(self.client.get(url).status_code, 403)
+
         self.client.force_login(self.instructor)
-        for url in rutas_admin_o_instructor:
+        for url in rutas_rrhh:
             self.assertEqual(self.client.get(url).status_code, 200)
-        self.assertEqual(self.client.get(reverse("gestion_usuarios")).status_code, 403)
 
     def test_check_deploy_produccion_y_configuracion_s3(self):
         clave_prod = secrets.token_urlsafe(52)
@@ -1806,7 +1913,7 @@ class PanelAdminPlantillasRenderTests(TestCase):
         self.admin = CustomUser.objects.create_user(
             username="admin_render",
             password="Password123!",
-            rol=CustomUser.Rol.ADMIN,
+            rol=CustomUser.Rol.RRHH,
             is_staff=True,
         )
         self.curso = Curso.objects.create(

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Mi equipo - NRC Training Portal{% endblock %}
+{% block header_title %}Mi equipo{% endblock %}
+
+{% block content %}
+<div class="max-w-[1200px] mx-auto w-full flex flex-col gap-6 pb-16">
+  <div>
+    <h1 class="font-headline font-bold text-3xl text-on-surface tracking-tight">Mi equipo</h1>
+    <p class="text-sm text-on-surface-variant mt-1">Avance de las personas que tienes a cargo.</p>
+  </div>
+
+  {% for item in equipo %}
+  <section class="bg-surface-container-lowest rounded-2xl border border-surface-variant shadow-xs overflow-hidden">
+    <div class="p-5 flex flex-wrap items-center justify-between gap-3 border-b border-surface-variant">
+      <div>
+        <h2 class="font-headline font-bold text-lg text-on-surface">{{ item.empleado }}</h2>
+        <p class="text-xs text-secondary">{{ item.empleado.cargo|default:"Sin cargo" }} · {{ item.empleado.unidad.nombre|default:"Sin unidad" }}</p>
+      </div>
+      <p class="text-xs font-semibold text-on-surface-variant">
+        {{ item.completados }}/{{ item.filas|length }} completados{% if item.vencidos %} · <span class="text-red-700">{{ item.vencidos }} vencido(s)</span>{% endif %}
+      </p>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs text-on-surface">
+        <thead class="bg-surface-container-low uppercase font-bold text-on-surface-variant">
+          <tr>
+            <th class="px-5 py-3">Curso</th>
+            <th class="px-5 py-3">Lecciones</th>
+            <th class="px-5 py-3">Evaluaciones</th>
+            <th class="px-5 py-3">Fecha límite</th>
+            <th class="px-5 py-3">Estado</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-surface-variant">
+          {% for fila in item.filas %}
+          <tr>
+            <td class="px-5 py-3 font-medium">{{ fila.asignacion.curso.titulo }}</td>
+            <td class="px-5 py-3">{{ fila.progreso.lecciones_completadas }}/{{ fila.progreso.lecciones_totales }} ({{ fila.progreso.porcentaje_lecciones }}%)</td>
+            <td class="px-5 py-3">{{ fila.progreso.examenes_aprobados }}/{{ fila.progreso.examenes_requeridos }}</td>
+            <td class="px-5 py-3">{{ fila.asignacion.fecha_limite|date:"d M, Y"|default:"-" }}</td>
+            <td class="px-5 py-3"><span class="px-2 py-0.5 rounded-full font-semibold text-[11px] {{ fila.alerta_clase }}">{{ fila.alerta_texto }}</span></td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5" class="px-5 py-5 text-center text-secondary">Sin cursos asignados.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% empty %}
+  <div class="bg-surface-container-lowest rounded-2xl border border-surface-variant p-8 text-center text-sm text-secondary">
+    Aún no tienes personas a cargo. RRHH puede asignarlas desde Usuarios.
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
