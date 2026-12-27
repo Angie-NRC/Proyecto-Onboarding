@@ -137,7 +137,7 @@
             <td class="py-3.5 px-6 font-bold text-on-surface">{{ item.curso.titulo }}</td>
             <td class="py-3.5 px-6 text-secondary">{% if item.curso.es_obligatorio %}Obligatorio{% else %}Optativo{% endif %}</td>
             <td class="py-3.5 px-6 text-secondary">{{ item.asignacion.fecha_limite|date:"d M, Y"|default:"-" }}</td>
-            <td class="py-3.5 px-6 text-secondary font-semibold">{{ item.progreso.porcentaje_lecciones }}%</td>
+            <td class="py-3.5 px-6 text-secondary font-semibold">{{ item.progreso.porcentaje }}%</td>
             <td class="py-3.5 px-6">
               <span class="px-2 py-0.5 rounded-full font-semibold text-[11px] {{ item.alerta_clase }}">
                 {{ item.alerta_texto }}

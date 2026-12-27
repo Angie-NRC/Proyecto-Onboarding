@@ -30,10 +30,10 @@
       <div>
         <div class="flex justify-between text-sm text-on-surface-variant mb-1">
           <span>Progreso</span>
-          <span class="font-semibold">{{ item.progreso.porcentaje_lecciones|default:0 }}%</span>
+          <span class="font-semibold">{{ item.progreso.porcentaje|default:0 }}%</span>
         </div>
         <div class="w-full h-2 bg-surface-container rounded-full overflow-hidden">
-          <div class="h-2 bg-primary rounded-full" style="width: {{ item.progreso.porcentaje_lecciones|default:0 }}%"></div>
+          <div class="h-2 bg-primary rounded-full" style="width: {{ item.progreso.porcentaje|default:0 }}%"></div>
         </div>
       </div>
       <a href="{% url 'courses:curso_detalle' item.curso.id %}" class="text-sm font-semibold text-primary">Ver curso</a>

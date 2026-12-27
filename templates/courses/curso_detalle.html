@@ -68,10 +68,10 @@
         <div>
           <div class="flex justify-between items-center mb-1.5 text-xs">
             <span class="font-semibold text-on-surface">Progreso general</span>
-            <span class="text-primary font-bold">{{ progreso_curso.porcentaje_lecciones }}%</span>
+            <span class="text-primary font-bold">{{ progreso_curso.porcentaje }}%</span>
           </div>
           <div class="w-full h-3 bg-surface-variant rounded-full overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full transition-all duration-500" style="width: {{ progreso_curso.porcentaje_lecciones }}%;"></div>
+            <div class="h-full bg-primary-container rounded-full transition-all duration-500" style="width: {{ progreso_curso.porcentaje }}%;"></div>
           </div>
           <p class="text-[11px] text-secondary mt-2 leading-relaxed">
             {{ progreso_curso.lecciones_completadas }}/{{ progreso_curso.lecciones_totales }} lecciones · {{ progreso_curso.examenes_aprobados }}/{{ progreso_curso.examenes_requeridos }} evaluaciones aprobadas
@@ -121,7 +121,7 @@
               </span>
               <h3 class="font-headline font-bold text-lg text-on-surface truncate">{{ item.modulo.titulo }}</h3>
               <p class="text-xs text-secondary">
-                {{ item.progreso.lecciones_completadas }}/{{ item.progreso.lecciones_totales }} lecciones ({{ item.progreso.porcentaje }}%)
+                {{ item.progreso.lecciones_completadas }}/{{ item.progreso.lecciones_totales }} lecciones · {{ item.progreso.examenes_aprobados }}/{{ item.progreso.examenes_requeridos }} evaluaciones
                 {% if not item.progreso.desbloqueado %}
                   · <span class="text-red-700 font-semibold">Bloqueado (requiere aprobar módulo anterior)</span>
                 {% endif %}

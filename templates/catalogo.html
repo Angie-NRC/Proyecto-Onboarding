@@ -69,10 +69,10 @@
         <div class="mb-4 flex flex-col gap-1">
           <div class="flex justify-between text-[11px]">
             <span class="text-on-surface-variant">Avance</span>
-            <span class="text-primary font-bold">{{ item.progreso.porcentaje_lecciones }}%</span>
+            <span class="text-primary font-bold">{{ item.progreso.porcentaje }}%</span>
           </div>
           <div class="w-full h-1.5 bg-surface-container-high rounded-full overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full" style="width: {{ item.progreso.porcentaje_lecciones }}%;"></div>
+            <div class="h-full bg-primary-container rounded-full" style="width: {{ item.progreso.porcentaje }}%;"></div>
           </div>
         </div>
         {% endif %}

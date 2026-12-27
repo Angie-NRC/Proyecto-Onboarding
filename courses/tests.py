@@ -449,6 +449,8 @@ class ExamenFinalCursoCompletadoTests(TestCase):
         self.assertEqual(progreso["porcentaje_lecciones"], 100)
         self.assertEqual(progreso["examenes_requeridos"], 2)
         self.assertEqual(progreso["examenes_aprobados"], 1)
+        # 2 lecciones y 1 de 2 exámenes: 3 de 4 pasos
+        self.assertEqual(progreso["porcentaje"], 75)
         self.assertFalse(progreso["curso_completado"])
         self.asignacion.refresh_from_db()
         self.assertNotEqual(self.asignacion.estado, AsignacionCurso.Estado.COMPLETADO)

@@ -88,12 +88,12 @@
             <div class="mt-auto">
               <div class="flex justify-between items-end mb-2">
                 <span class="text-xs text-on-surface-variant font-medium">
-                  Progreso ({{ curso_destacado.progreso.lecciones_completadas }}/{{ curso_destacado.progreso.lecciones_totales }} lecciones)
+                  Progreso ({{ curso_destacado.progreso.lecciones_completadas }}/{{ curso_destacado.progreso.lecciones_totales }} lecciones · {{ curso_destacado.progreso.examenes_aprobados }}/{{ curso_destacado.progreso.examenes_requeridos }} evaluaciones)
                 </span>
-                <span class="text-sm font-bold text-primary-container">{{ curso_destacado.progreso.porcentaje_lecciones }}%</span>
+                <span class="text-sm font-bold text-primary-container">{{ curso_destacado.progreso.porcentaje }}%</span>
               </div>
               <div class="w-full h-2.5 bg-surface-variant rounded-full overflow-hidden">
-                <div class="h-full bg-primary-container rounded-full" style="width: {{ curso_destacado.progreso.porcentaje_lecciones }}%;"></div>
+                <div class="h-full bg-primary-container rounded-full" style="width: {{ curso_destacado.progreso.porcentaje }}%;"></div>
               </div>
             </div>
           </div>
@@ -203,10 +203,10 @@
         <div>
           <div class="flex justify-between text-xs mb-1">
             <span class="text-on-surface-variant">Avance</span>
-            <span class="font-bold text-primary">{{ item.progreso.porcentaje_lecciones }}%</span>
+            <span class="font-bold text-primary">{{ item.progreso.porcentaje }}%</span>
           </div>
           <div class="w-full h-2 bg-surface-variant rounded-full overflow-hidden">
-            <div class="h-full bg-primary-container rounded-full" style="width: {{ item.progreso.porcentaje_lecciones }}%;"></div>
+            <div class="h-full bg-primary-container rounded-full" style="width: {{ item.progreso.porcentaje }}%;"></div>
           </div>
         </div>
       </a>
