@@ -177,6 +177,7 @@ def dashboard_view(request):
         request,
         "dashboard.html",
         {
+            "primer_ingreso": request.session.get("primer_ingreso", False),
             "curso_destacado": curso_destacado,
             "asignaciones_activas": activas,
             "asignaciones_completadas": completadas,

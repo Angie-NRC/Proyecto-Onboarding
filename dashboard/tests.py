@@ -1447,7 +1447,7 @@ class ViajeCompletoEmpleadoE2ETests(TestCase):
         resp_login = self.client.post(
             reverse("users:microsoft_mock"), {"profile_key": "empleado"}
         )
-        self.assertRedirects(resp_login, reverse("catalogo"))
+        self.assertRedirects(resp_login, reverse("dashboard"))
         colaborador = CustomUser.objects.get(azure_oid="mock-oid-empleado-001")
         self.assertEqual(colaborador.unidad, self.unidad)
         self.assertEqual(colaborador.pais, self.pais)

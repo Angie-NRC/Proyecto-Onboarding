@@ -12,10 +12,10 @@
   <header class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
     <div class="flex flex-col gap-1">
       <h1 class="font-headline font-bold text-3xl md:text-4xl text-on-surface tracking-tight">
-        Bienvenido de nuevo, {{ request.user.first_name|default:request.user.username }}
+        {% if primer_ingreso %}Te damos la bienvenida{% else %}Hola de nuevo{% endif %}, {{ request.user.first_name|default:request.user.username }}
       </h1>
       <p class="text-base md:text-lg text-on-surface-variant font-normal">
-        Aquí tienes el resumen de tus inducciones obligatorias y tu avance actual en cada una.
+        {% if primer_ingreso %}Este es tu punto de partida: aquí verás los cursos de tu inducción y sus fechas límite.{% else %}Aquí tienes el resumen de tus inducciones obligatorias y tu avance actual en cada una.{% endif %}
       </p>
     </div>
     {% if total_vencidas > 0 %}
