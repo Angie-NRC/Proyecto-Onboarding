@@ -1971,6 +1971,14 @@ def gestion_usuarios_view(request):
     if filtro_unidad_id.isdigit():
         usuarios_qs = usuarios_qs.filter(unidad_id=int(filtro_unidad_id))
 
+    # Sin unidad o país no se asignan los cursos dirigidos a esa área.
+    perfil_incompleto = Q(is_active=True) & (
+        Q(unidad__isnull=True) | Q(pais__isnull=True)
+    )
+    filtro_incompletos = request.GET.get("incompletos") == "1"
+    if filtro_incompletos:
+        usuarios_qs = usuarios_qs.filter(perfil_incompleto)
+
     paginator = Paginator(usuarios_qs, 15)
     page_obj = paginator.get_page(request.GET.get("page"))
 
@@ -1979,6 +1987,8 @@ def gestion_usuarios_view(request):
         "usuarios_admin.html",
         {
             "usuarios_page": page_obj,
+            "total_incompletos": CustomUser.objects.filter(perfil_incompleto).count(),
+            "filtro_incompletos": filtro_incompletos,
             "roles": CustomUser.Rol.choices,
             "supervisores": list(
                 CustomUser.objects.filter(

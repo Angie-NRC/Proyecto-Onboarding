@@ -16,6 +16,20 @@
     </div>
   </div>
 
+  {% if total_incompletos or filtro_incompletos %}
+  <div class="px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm flex flex-wrap items-center justify-between gap-3">
+    <span>
+      <strong>{{ total_incompletos }}</strong> persona(s) activa(s) sin unidad o país.
+      Pueden no recibir los cursos de su área: completa sus datos y pulsa Guardar.
+    </span>
+    {% if filtro_incompletos %}
+      <a href="{% url 'gestion_usuarios' %}" class="font-bold underline">Ver a todos</a>
+    {% else %}
+      <a href="{% url 'gestion_usuarios' %}?incompletos=1" class="font-bold underline">Ver y corregir</a>
+    {% endif %}
+  </div>
+  {% endif %}
+
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
     <!-- Formulario Nuevo Usuario -->
     <div class="xl:col-span-4 bg-surface-container-lowest rounded-2xl p-6 border border-surface-variant shadow-xs">
@@ -107,6 +121,7 @@
     <!-- Directorio de Personal -->
     <div class="xl:col-span-8 flex flex-col gap-4">
       <form method="GET" action="{% url 'gestion_usuarios' %}" class="bg-surface-container-lowest rounded-2xl p-4 border border-surface-variant flex flex-wrap gap-3 items-center shadow-xs">
+        {% if filtro_incompletos %}<input type="hidden" name="incompletos" value="1">{% endif %}
         <input type="text" name="q" value="{{ filtro_q }}" placeholder="Buscar usuario, nombre, correo o cargo..."
                class="flex-1 min-w-[200px] bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
         <select name="rol" class="bg-surface-container-low border border-surface-variant rounded-lg px-3 py-2 text-xs">
@@ -205,10 +220,10 @@
             <span>Página {{ usuarios_page.number }} de {{ usuarios_page.paginator.num_pages }}</span>
             <div class="flex gap-2">
               {% if usuarios_page.has_previous %}
-                <a href="?page={{ usuarios_page.previous_page_number }}&q={{ filtro_q }}&rol={{ filtro_rol }}&unidad={{ filtro_unidad|default:'' }}" class="px-3 py-1 border rounded">Anterior</a>
+                <a href="?page={{ usuarios_page.previous_page_number }}{% if filtro_incompletos %}&incompletos=1{% endif %}&q={{ filtro_q }}&rol={{ filtro_rol }}&unidad={{ filtro_unidad|default:'' }}" class="px-3 py-1 border rounded">Anterior</a>
               {% endif %}
               {% if usuarios_page.has_next %}
-                <a href="?page={{ usuarios_page.next_page_number }}&q={{ filtro_q }}&rol={{ filtro_rol }}&unidad={{ filtro_unidad|default:'' }}" class="px-3 py-1 border rounded">Siguiente</a>
+                <a href="?page={{ usuarios_page.next_page_number }}{% if filtro_incompletos %}&incompletos=1{% endif %}&q={{ filtro_q }}&rol={{ filtro_rol }}&unidad={{ filtro_unidad|default:'' }}" class="px-3 py-1 border rounded">Siguiente</a>
               {% endif %}
             </div>
           </div>
