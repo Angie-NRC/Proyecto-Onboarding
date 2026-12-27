@@ -58,6 +58,59 @@ class DashboardViewsTests(TestCase):
         self.examen = Examen.objects.create(modulo=self.modulo, titulo="Examen Seg")
         Pregunta.objects.create(examen=self.examen, texto="P1", orden=1)
 
+    def test_usuarios_muestra_perfiles_sin_unidad_o_pais(self):
+        sin_unidad = CustomUser.objects.create_user(
+            username="sin_unidad", password="Password123!", pais=self.pais
+        )
+        self.curso_obl.unidades_objetivo.add(self.unidad)
+        self.client.force_login(self.admin)
+        url = reverse("gestion_usuarios")
+        self.assertContains(self.client.get(url), "Ver y corregir")
+
+        resp = self.client.get(url, {"incompletos": "1"})
+        listados = list(resp.context["usuarios_page"])
+        self.assertIn(sin_unidad, listados)
+        self.assertNotIn(self.empleado, listados)
+
+        # Al completar la unidad sale de la lista y recibe el curso de su área.
+        self.client.post(
+            url,
+            {
+                "action": "actualizar_usuario",
+                "usuario_id": sin_unidad.id,
+                "rol": sin_unidad.rol,
+                "unidad": self.unidad.id,
+                "pais": self.pais.id,
+                "is_active": "on",
+            },
+        )
+        resp = self.client.get(url, {"incompletos": "1"})
+        self.assertNotIn(sin_unidad, list(resp.context["usuarios_page"]))
+        self.assertTrue(
+            AsignacionCurso.objects.filter(
+                usuario=sin_unidad, curso=self.curso_obl
+            ).exists()
+        )
+
+    def test_reportes_cuenta_vencidos_de_quien_no_ha_entrado(self):
+        ayer = timezone.localdate() - timedelta(days=1)
+        vencida = AsignacionCurso.objects.create(
+            usuario=self.empleado, curso=self.curso_obl, fecha_limite=ayer
+        )
+        completada = AsignacionCurso.objects.create(
+            usuario=self.instructor,
+            curso=self.curso_obl,
+            fecha_limite=ayer,
+            estado=AsignacionCurso.Estado.COMPLETADO,
+        )
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("reportes_admin"))
+        self.assertEqual(resp.context["vencidas_count"], 1)
+        vencida.refresh_from_db()
+        completada.refresh_from_db()
+        self.assertEqual(vencida.estado, AsignacionCurso.Estado.VENCIDO)
+        self.assertEqual(completada.estado, AsignacionCurso.Estado.COMPLETADO)
+
     def test_dashboard_y_mi_progreso_requieren_login_y_muestran_datos_reales(self):
         resp_anon = self.client.get(reverse("dashboard"))
         self.assertRedirects(
@@ -1428,7 +1481,7 @@ class ViajeCompletoEmpleadoE2ETests(TestCase):
         resp_login = self.client.post(
             reverse("users:microsoft_mock"), {"profile_key": "empleado"}
         )
-        self.assertRedirects(resp_login, reverse("catalogo"))
+        self.assertRedirects(resp_login, reverse("dashboard"))
         colaborador = CustomUser.objects.get(azure_oid="mock-oid-empleado-001")
         self.assertEqual(colaborador.unidad, self.unidad)
         self.assertEqual(colaborador.pais, self.pais)

@@ -160,7 +160,7 @@ SILENCED_SYSTEM_CHECKS = ["security.W019"]
 
 # Autenticación y Microsoft Entra ID (SSO / Graph API)
 LOGIN_URL = "users:login"
-LOGIN_REDIRECT_URL = "catalogo"
+LOGIN_REDIRECT_URL = "dashboard"
 LOGOUT_REDIRECT_URL = "users:login"
 
 AZURE_CLIENT_ID = os.getenv("AZURE_CLIENT_ID", "").strip()

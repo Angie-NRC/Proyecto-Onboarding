@@ -96,6 +96,11 @@ def lecciones_requeridas_examen_completas(usuario: CustomUser, examen: Examen) -
     return not _lecciones_pendientes_ids(usuario, ids)
 
 
+def _porcentaje_avance(hechos: int, total: int) -> int:
+    """Porcentaje hacia abajo: solo llega a 100 cuando no falta nada."""
+    return hechos * 100 // total if total > 0 else 0
+
+
 def calcular_progreso_modulo(usuario: CustomUser, modulo: Modulo) -> dict[str, Any]:
     """Calcula métricas de avance de lecciones y exámenes para un módulo."""
     lecciones_ids = list(modulo.lecciones.values_list("id", flat=True))
@@ -107,16 +112,15 @@ def calcular_progreso_modulo(usuario: CustomUser, modulo: Modulo) -> dict[str, A
         if lecciones_ids
         else 0
     )
-    porcentaje = (
-        round((lecciones_completadas / lecciones_totales) * 100)
-        if lecciones_totales > 0
-        else 0
-    )
-
     ex_activos = list(examenes_activos_modulo(modulo))
     examenes_requeridos = len(ex_activos)
     examenes_aprobados = sum(
         1 for ex in ex_activos if usuario_aprobo_examen(usuario, ex)
+    )
+
+    porcentaje = _porcentaje_avance(
+        lecciones_completadas + examenes_aprobados,
+        lecciones_totales + examenes_requeridos,
     )
 
     tiene_contenido = lecciones_totales > 0 or examenes_requeridos > 0
@@ -213,6 +217,10 @@ def calcular_progreso_cursos_lote(
             "lecciones_totales": lecciones_totales,
             "lecciones_completadas": lecciones_completadas,
             "porcentaje_lecciones": porcentaje_lecciones,
+            "porcentaje": _porcentaje_avance(
+                lecciones_completadas + examenes_aprobados,
+                lecciones_totales + examenes_requeridos,
+            ),
             "examenes_requeridos": examenes_requeridos,
             "examenes_aprobados": examenes_aprobados,
             "curso_completado": curso_completado,

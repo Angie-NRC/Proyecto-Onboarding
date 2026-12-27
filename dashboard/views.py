@@ -20,6 +20,7 @@ from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLecc
 from courses.services.asignaciones import (
     asignar_curso_manualmente,
     extender_fecha_limite_asignacion,
+    marcar_asignaciones_vencidas,
     recalcular_asignaciones_curso,
     recalcular_asignaciones_usuario,
     reiniciar_intentos_reprobados_curso,
@@ -176,6 +177,7 @@ def dashboard_view(request):
         request,
         "dashboard.html",
         {
+            "primer_ingreso": request.session.get("primer_ingreso", False),
             "curso_destacado": curso_destacado,
             "asignaciones_activas": activas,
             "asignaciones_completadas": completadas,
@@ -486,6 +488,8 @@ def reportes_admin_view(request):
     tipo_asig = (request.GET.get("tipo_asig") or "").strip().lower()
     plazo_asig = (request.GET.get("plazo_asig") or "").strip().lower()
 
+    # El reporte incluye a quienes no han vuelto a entrar al portal.
+    marcar_asignaciones_vencidas()
     asignaciones_qs = AsignacionCurso.objects.select_related(
         "usuario", "usuario__unidad", "usuario__pais", "curso"
     ).order_by("-fecha_asignacion", "usuario__username")
@@ -1967,6 +1971,14 @@ def gestion_usuarios_view(request):
     if filtro_unidad_id.isdigit():
         usuarios_qs = usuarios_qs.filter(unidad_id=int(filtro_unidad_id))
 
+    # Sin unidad o país no se asignan los cursos dirigidos a esa área.
+    perfil_incompleto = Q(is_active=True) & (
+        Q(unidad__isnull=True) | Q(pais__isnull=True)
+    )
+    filtro_incompletos = request.GET.get("incompletos") == "1"
+    if filtro_incompletos:
+        usuarios_qs = usuarios_qs.filter(perfil_incompleto)
+
     paginator = Paginator(usuarios_qs, 15)
     page_obj = paginator.get_page(request.GET.get("page"))
 
@@ -1975,6 +1987,8 @@ def gestion_usuarios_view(request):
         "usuarios_admin.html",
         {
             "usuarios_page": page_obj,
+            "total_incompletos": CustomUser.objects.filter(perfil_incompleto).count(),
+            "filtro_incompletos": filtro_incompletos,
             "roles": CustomUser.Rol.choices,
             "supervisores": list(
                 CustomUser.objects.filter(

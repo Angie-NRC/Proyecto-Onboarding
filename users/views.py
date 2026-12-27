@@ -47,6 +47,13 @@ def _safe_next_url(request, candidate: str | None = None, fallback: str | None =
     return fallback or settings.LOGIN_REDIRECT_URL
 
 
+def _iniciar_sesion(request, user, backend: str | None = None) -> None:
+    """Abre la sesión y recuerda si es la primera vez que la persona entra."""
+    primer_ingreso = user.last_login is None
+    auth_login(request, user, backend=backend)
+    request.session["primer_ingreso"] = primer_ingreso
+
+
 @require_http_methods(["GET", "POST"])
 def login_view(request):
     """Inicio de sesión híbrido (credenciales locales + botón Microsoft Entra ID)."""
@@ -72,7 +79,7 @@ def login_view(request):
                 )
 
         if user is not None:
-            auth_login(request, user)
+            _iniciar_sesion(request, user)
             messages.success(
                 request, f"Bienvenido, {user.get_full_name() or user.username}."
             )
@@ -177,7 +184,7 @@ def microsoft_callback_view(request):
         messages.error(request, str(exc))
         return redirect("users:login")
 
-    auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    _iniciar_sesion(request, user, backend="django.contrib.auth.backends.ModelBackend")
     messages.success(
         request,
         f"Sesión corporativa iniciada como {user.get_full_name() or user.username}.",
@@ -202,7 +209,7 @@ def microsoft_mock_login_view(request):
         next_url = _safe_next_url(request, candidate=raw_next)
 
         user, _ = sincronizar_usuario_microsoft(dict(perfil))
-        auth_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+        _iniciar_sesion(request, user, backend="django.contrib.auth.backends.ModelBackend")
         messages.success(
             request,
             f"Sesión simulada Microsoft iniciada como {user.get_full_name() or user.username}.",
