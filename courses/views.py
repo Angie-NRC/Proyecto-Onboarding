@@ -9,7 +9,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from courses.models import AsignacionCurso, Curso, Leccion, ProgresoLeccion
-from courses.services.asignaciones import inscribir_curso_optativo
+from courses.services.asignaciones import (
+    inscribir_curso_optativo,
+    marcar_asignaciones_vencidas,
+)
 from courses.services.lecciones import preparar_contexto_leccion, usuario_puede_ver_curso
 from courses.services.progreso import (
     calcular_progreso_curso,
@@ -116,6 +119,7 @@ def catalogo_view(request):
 @login_required
 def mis_cursos_view(request):
     """Lista las asignaciones del usuario actual con su porcentaje de progreso."""
+    marcar_asignaciones_vencidas(AsignacionCurso.objects.filter(usuario=request.user))
     asignaciones = list(
         AsignacionCurso.objects.filter(usuario=request.user)
         .select_related("curso")
@@ -145,9 +149,9 @@ def curso_detalle_view(request, curso_id: int):
     if not usuario_puede_ver_curso(request.user, curso):
         raise PermissionDenied("No tienes permisos para ver este curso.")
 
-    asignacion = AsignacionCurso.objects.filter(
-        usuario=request.user, curso=curso
-    ).first()
+    asignacion_qs = AsignacionCurso.objects.filter(usuario=request.user, curso=curso)
+    marcar_asignaciones_vencidas(asignacion_qs)
+    asignacion = asignacion_qs.first()
     progreso_curso = calcular_progreso_curso(request.user, curso)
 
     completadas_ids = set(

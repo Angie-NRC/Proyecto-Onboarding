@@ -20,6 +20,7 @@ from courses.models import AsignacionCurso, Curso, Leccion, Modulo, ProgresoLecc
 from courses.services.asignaciones import (
     asignar_curso_manualmente,
     extender_fecha_limite_asignacion,
+    marcar_asignaciones_vencidas,
     recalcular_asignaciones_curso,
     recalcular_asignaciones_usuario,
     reiniciar_intentos_reprobados_curso,
@@ -486,6 +487,8 @@ def reportes_admin_view(request):
     tipo_asig = (request.GET.get("tipo_asig") or "").strip().lower()
     plazo_asig = (request.GET.get("plazo_asig") or "").strip().lower()
 
+    # El reporte incluye a quienes no han vuelto a entrar al portal.
+    marcar_asignaciones_vencidas()
     asignaciones_qs = AsignacionCurso.objects.select_related(
         "usuario", "usuario__unidad", "usuario__pais", "curso"
     ).order_by("-fecha_asignacion", "usuario__username")

@@ -31,6 +31,25 @@ def curso_aplica_a_usuario(curso: Curso, usuario: CustomUser) -> bool:
     return True
 
 
+def marcar_asignaciones_vencidas(
+    asignaciones=None, fecha_referencia: date | None = None
+) -> int:
+    """Pasa a VENCIDO lo no completado con fecha límite pasada. Sin argumento revisa todas."""
+    hoy = fecha_referencia or timezone.localdate()
+    if asignaciones is None:
+        asignaciones = AsignacionCurso.objects.all()
+    return (
+        asignaciones.filter(fecha_limite__lt=hoy)
+        .exclude(
+            estado__in=(
+                AsignacionCurso.Estado.COMPLETADO,
+                AsignacionCurso.Estado.VENCIDO,
+            )
+        )
+        .update(estado=AsignacionCurso.Estado.VENCIDO)
+    )
+
+
 def recalcular_asignaciones_usuario(
     usuario: CustomUser, fecha_referencia: date | None = None
 ) -> dict[str, int]:
@@ -40,7 +59,6 @@ def recalcular_asignaciones_usuario(
 
     creadas = 0
     existentes_count = 0
-    vencidas = 0
 
     with transaction.atomic():
         if usuario.is_active:
@@ -68,18 +86,9 @@ def recalcular_asignaciones_usuario(
                     )
                     creadas += 1
 
-        pendientes_revision = AsignacionCurso.objects.filter(usuario=usuario).exclude(
-            estado=AsignacionCurso.Estado.COMPLETADO
+        vencidas = marcar_asignaciones_vencidas(
+            AsignacionCurso.objects.filter(usuario=usuario), fecha_referencia=hoy
         )
-        for asignacion in pendientes_revision:
-            if (
-                asignacion.fecha_limite
-                and asignacion.fecha_limite < hoy
-                and asignacion.estado != AsignacionCurso.Estado.VENCIDO
-            ):
-                asignacion.estado = AsignacionCurso.Estado.VENCIDO
-                asignacion.save(update_fields=["estado"])
-                vencidas += 1
 
     return {
         "creadas": creadas,

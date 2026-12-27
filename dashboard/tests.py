@@ -58,6 +58,25 @@ class DashboardViewsTests(TestCase):
         self.examen = Examen.objects.create(modulo=self.modulo, titulo="Examen Seg")
         Pregunta.objects.create(examen=self.examen, texto="P1", orden=1)
 
+    def test_reportes_cuenta_vencidos_de_quien_no_ha_entrado(self):
+        ayer = timezone.localdate() - timedelta(days=1)
+        vencida = AsignacionCurso.objects.create(
+            usuario=self.empleado, curso=self.curso_obl, fecha_limite=ayer
+        )
+        completada = AsignacionCurso.objects.create(
+            usuario=self.instructor,
+            curso=self.curso_obl,
+            fecha_limite=ayer,
+            estado=AsignacionCurso.Estado.COMPLETADO,
+        )
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse("reportes_admin"))
+        self.assertEqual(resp.context["vencidas_count"], 1)
+        vencida.refresh_from_db()
+        completada.refresh_from_db()
+        self.assertEqual(vencida.estado, AsignacionCurso.Estado.VENCIDO)
+        self.assertEqual(completada.estado, AsignacionCurso.Estado.COMPLETADO)
+
     def test_dashboard_y_mi_progreso_requieren_login_y_muestran_datos_reales(self):
         resp_anon = self.client.get(reverse("dashboard"))
         self.assertRedirects(
