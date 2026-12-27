@@ -78,7 +78,7 @@
           </p>
         </div>
 
-        {% if not asignacion and not curso.es_obligatorio and curso.estado == 'PUBLICADO' %}
+        {% if not asignacion and curso.estado == 'PUBLICADO' %}
           <form method="post" action="{% url 'courses:inscribir_curso' curso.id %}">
             {% csrf_token %}
             <button type="submit" class="w-full inline-flex items-center justify-center gap-2 bg-primary-container hover:bg-primary text-white py-2.5 px-4 rounded-lg text-xs font-bold transition-all shadow-md hover:shadow-lg active:scale-95">

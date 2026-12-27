@@ -530,6 +530,31 @@ class CoursesViewsTests(TestCase):
             ).exists()
         )
 
+    def test_inscripcion_en_obligatorio_no_asignado(self):
+        otra = Unidad.objects.create(nombre="Otra unidad")
+        curso = Curso.objects.create(
+            titulo="Obligatorio de otra unidad",
+            estado=Curso.Estado.PUBLICADO,
+            es_obligatorio=True,
+        )
+        curso.unidades_objetivo.add(otra)
+        self.client.force_login(self.empleado)
+        url_detalle = reverse("courses:curso_detalle", args=[curso.id])
+        url_inscribir = reverse("courses:inscribir_curso", args=[curso.id])
+        self.assertContains(self.client.get(url_detalle), "Inscribirme al Curso")
+
+        # Voluntario: el curso no le corresponde por perfil, así que no tiene plazo.
+        self.client.post(url_inscribir)
+        asignacion = AsignacionCurso.objects.get(usuario=self.empleado, curso=curso)
+        self.assertIsNone(asignacion.fecha_limite)
+
+        # Si le corresponde por perfil, inscribirse no evita la fecha límite.
+        asignacion.delete()
+        curso.unidades_objetivo.clear()
+        self.client.post(url_inscribir)
+        asignacion = AsignacionCurso.objects.get(usuario=self.empleado, curso=curso)
+        self.assertIsNotNone(asignacion.fecha_limite)
+
     def test_curso_detalle_candados_y_permisos_borrador(self):
         self.client.force_login(self.empleado)
 

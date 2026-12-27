@@ -143,14 +143,22 @@ def recalcular_asignaciones_curso(
 def inscribir_curso_optativo(
     usuario: CustomUser, curso: Curso
 ) -> tuple[AsignacionCurso, bool]:
-    """Inscribe a un usuario en un curso publicado no obligatorio (o recupera su asignación)."""
+    """Inscribe a un usuario en un curso publicado (o recupera su asignación).
+
+    Si el curso es obligatorio para su perfil, conserva el plazo de la inducción.
+    """
     if curso.estado != Curso.Estado.PUBLICADO:
         raise ValidationError("Solo es posible inscribirse a cursos publicados.")
+    fecha_limite = (
+        timezone.localdate() + timedelta(days=_dias_plazo_default())
+        if curso_aplica_a_usuario(curso, usuario)
+        else None
+    )
     return AsignacionCurso.objects.get_or_create(
         usuario=usuario,
         curso=curso,
         defaults={
-            "fecha_limite": None,
+            "fecha_limite": fecha_limite,
             "estado": AsignacionCurso.Estado.PENDIENTE,
         },
     )
